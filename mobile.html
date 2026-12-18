@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>西遊記 · 取經闖關（原型）</title>
+<style>
+  :root{
+    --bg:#f2ece0; --paper:#fffdf7; --ink:#2f2a24; --sub:#8b7f70;
+    --red:#b8432f; --gold:#d99a2b; --green:#2f7d5c; --line:#e7ded0;
+    --shadow:0 2px 0 rgba(47,42,36,.06), 0 8px 24px rgba(47,42,36,.06);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    display:flex; justify-content:center; align-items:stretch;
+  }
+  .app{
+    width:100%; max-width:460px; height:100vh; background:var(--paper);
+    display:flex; flex-direction:column; position:relative; overflow:hidden;
+  }
+  @media(min-width:520px){
+    body{padding:20px 0; align-items:center}
+    .app{height:min(860px,100vh); border-radius:24px; box-shadow:0 20px 60px rgba(47,42,36,.16); border:1px solid var(--line)}
+  }
+
+  /* ---------- 頂部 ---------- */
+  header{padding:16px 18px 12px; background:linear-gradient(180deg,#fff8ea,#fffdf7); border-bottom:1px solid var(--line)}
+  .hd-top{display:flex; align-items:center; justify-content:space-between; gap:8px}
+  .brand{font-family:"Songti SC","Noto Serif SC",serif; font-size:20px; font-weight:700; letter-spacing:1px}
+  .brand em{color:var(--red); font-style:normal}
+  .rank{font-size:12px; padding:4px 10px; border-radius:999px; background:#fbe9c9; color:#8a5a12; border:1px solid #f0d9ae; white-space:nowrap; display:inline-block}
+  .hd-right{display:flex; align-items:center; gap:6px}
+  .hd-stat{margin-top:12px}
+  .bar{height:8px; border-radius:99px; background:#efe6d6; overflow:hidden}
+  .bar i{display:block; height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,var(--gold),var(--red)); transition:width .5s ease}
+  .hd-num{display:flex; justify-content:space-between; font-size:12px; color:var(--sub); margin-top:6px}
+
+  /* ---------- 主區 ---------- */
+  main{flex:1; overflow-y:auto; padding:14px 14px 20px; -webkit-overflow-scrolling:touch}
+  .vol{margin-bottom:18px}
+  .vol-hd{display:flex; align-items:baseline; gap:8px; margin:0 2px 10px}
+  .vol-name{font-family:"Songti SC",serif; font-weight:700; font-size:15px}
+  .vol-sub{font-size:11px; color:var(--sub)}
+  .vol-prog{margin-left:auto; font-size:11px; color:var(--sub); background:#f6efe2; padding:2px 8px; border-radius:99px}
+  .nodes{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+  .node{
+    display:flex; align-items:center; gap:8px; text-align:left;
+    padding:10px 10px; border-radius:14px; border:1px solid var(--line);
+    background:#fff; box-shadow:var(--shadow); cursor:pointer; font:inherit; color:inherit;
+    transition:transform .12s ease;
+  }
+  .node:active{transform:scale(.97)}
+  .node .badge{
+    flex:0 0 26px; height:26px; border-radius:9px; display:grid; place-items:center;
+    background:#f6efe2; color:var(--sub); font-size:12px; font-weight:700;
+  }
+  .node .nt{flex:1; font-size:13px; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .node .st{font-size:11px; color:#cfc4b2; letter-spacing:1px}
+  .node.cleared{border-color:#e9d8b4; background:linear-gradient(180deg,#fffdf5,#fff8e8)}
+  .node.cleared .badge{background:var(--red); color:#fff}
+  .node.cleared .st{color:var(--gold)}
+  .node.locked{opacity:.5; background:#faf7f0; box-shadow:none; cursor:not-allowed}
+  .node.locked .nt{color:var(--sub)}
+
+  /* ---------- 答題 ---------- */
+  .quiz-top{display:flex; align-items:center; gap:10px; margin-bottom:12px}
+  .back{border:0; background:#f3ecdf; color:var(--sub); font:inherit; font-size:13px; padding:6px 12px; border-radius:99px; cursor:pointer}
+  .quiz-top .pbar{flex:1; height:6px; background:#efe6d6; border-radius:99px; overflow:hidden}
+  .quiz-top .pbar i{display:block; height:100%; background:var(--red); width:0; transition:width .3s}
+  .quiz-top .pnum{font-size:12px; color:var(--sub)}
+  .q-card{background:#fff; border:1px solid var(--line); border-radius:18px; padding:18px 16px; box-shadow:var(--shadow)}
+  .q-meta{font-size:11px; color:var(--sub); margin-bottom:10px}
+  .q-text{font-family:"Songti SC",serif; font-size:19px; line-height:1.5; margin:0 0 16px; font-weight:700}
+  .opts{display:flex; flex-direction:column; gap:10px}
+  .opt{
+    display:flex; align-items:center; gap:10px; padding:13px 14px; font:inherit; font-size:15px;
+    border-radius:14px; border:1.5px solid var(--line); background:#fffdf8; color:var(--ink);
+    text-align:left; cursor:pointer; transition:.15s;
+  }
+  .opt b{width:22px; height:22px; border-radius:7px; display:grid; place-items:center; background:#f4eddf; font-size:12px; color:var(--sub); flex:0 0 22px}
+  .opt:active{transform:scale(.99)}
+  .opt.right{border-color:var(--green); background:#eef7f1}
+  .opt.right b{background:var(--green); color:#fff}
+  .opt.wrong{border-color:#d9534f; background:#fcefec}
+  .opt.wrong b{background:#d9534f; color:#fff}
+  .opt.dim{opacity:.55}
+  .fb{margin-top:14px}
+  .fb-in{font-size:13px; line-height:1.6; padding:11px 13px; border-radius:12px; margin-bottom:12px}
+  .fb-in.ok{background:#eef7f1; color:#22624a; border:1px solid #cfe8da}
+  .fb-in.no{background:#fdf1ee; color:#9b3a2c; border:1px solid #f3d7cf}
+  .fb-in b{display:block; margin-bottom:2px; font-size:13px}
+  .btn{
+    width:100%; padding:14px; border-radius:14px; border:0; font:inherit; font-size:16px; font-weight:700;
+    background:var(--red); color:#fff; cursor:pointer; box-shadow:0 4px 0 #8f3223;
+  }
+  .btn:active{transform:translateY(2px); box-shadow:0 2px 0 #8f3223}
+  .btn.ghost{background:#fff; color:var(--red); border:1.5px solid #eccec8; box-shadow:none}
+
+  /* ---------- 結算 ---------- */
+  .result{text-align:center; padding-top:26px}
+  .result h2{font-family:"Songti SC",serif; font-size:22px; margin:0 0 6px}
+  .result .sub{color:var(--sub); font-size:13px; margin-bottom:18px}
+  .bigstars{font-size:44px; letter-spacing:8px; color:#ded4c3; margin-bottom:8px}
+  .bigstars span{display:inline-block; animation:pop .45s backwards}
+  .bigstars span.on{color:var(--gold)}
+  @keyframes pop{0%{transform:scale(.2); opacity:0} 70%{transform:scale(1.15)} 100%{transform:scale(1)}}
+  .cardbox{background:linear-gradient(180deg,#fff8e8,#fff); border:1px solid #efdfbb; border-radius:16px; padding:14px; margin:16px 0}
+  .cardbox .lb{font-size:11px; color:#a9832f; margin-bottom:6px}
+  .cardbox .nm{font-family:"Songti SC",serif; font-size:18px; font-weight:700}
+  .result .btn{margin-top:10px}
+  .result .row{display:flex; gap:10px; margin-top:14px}
+  .result .row .btn{flex:1; width:auto; margin-top:0}
+
+  /* ---------- 卡冊 ---------- */
+  .sec-title{font-family:"Songti SC",serif; font-size:16px; margin:2px 2px 10px; display:flex; justify-content:space-between; align-items:baseline}
+  .sec-title span{font-size:11px; color:var(--sub); font-family:inherit; font-weight:400}
+  .cards{display:grid; grid-template-columns:repeat(3,1fr); gap:9px}
+  .card{background:#fff; border:1px solid var(--line); border-radius:12px; padding:6px 6px 8px; text-align:center; display:flex; flex-direction:column; justify-content:flex-start; gap:3px; overflow:hidden}
+  .card .relic{width:100%; aspect-ratio:1/1; object-fit:contain; border-radius:8px; background:#fbf5e8}
+  .card .cn{font-size:10px; color:var(--sub)}
+  .card .t{font-size:11px; line-height:1.25; font-weight:600; padding:0 1px; min-height:27px}
+  .card.on{background:linear-gradient(180deg,#fff9ec,#fffdf7); border-color:#eddcb8}
+  .card.on .cn{color:var(--red)}
+  .card.off{background:#faf7f0}
+  .card.off .relic{filter:grayscale(1) brightness(1.15); opacity:.45}
+  .card.off .t{color:#bdb2a2}
+
+  /* ---------- 老師看板 ---------- */
+  .note{font-size:11px; color:var(--sub); background:#f6efe2; border-radius:10px; padding:8px 10px; margin-bottom:12px; line-height:1.6}
+  .kpis{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px}
+  .kpi{background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px}
+  .kpi .v{font-family:"Songti SC",serif; font-size:19px; font-weight:700}
+  .kpi .k{font-size:10px; color:var(--sub); margin-top:2px}
+  .panel{background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:12px}
+  .panel h3{font-size:13px; margin:0 0 10px; font-weight:700}
+  .vrow{display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:11px; color:var(--sub)}
+  .vrow .n{width:100px; flex:0 0 100px; color:var(--ink); font-size:10.5px}
+  .vrow .track{flex:1; height:7px; background:#f2ecdf; border-radius:99px; overflow:hidden}
+  .vrow .track i{display:block; height:100%; background:var(--green); border-radius:99px}
+  .vrow .p{width:32px; text-align:right}
+  .err{padding:8px 0; border-bottom:1px dashed var(--line); font-size:12px; line-height:1.5}
+  .err:last-child{border:0}
+  .err .rate{color:var(--red); font-weight:700}
+  .err .src{color:var(--sub); font-size:11px}
+  .tbar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px}
+  .tbar .btn{padding:10px 14px; font-size:13px; width:auto}
+  .tbar .btn.sm{padding:9px 12px; font-size:12px}
+  .chart-sub{font-size:10px; color:var(--sub); margin:-4px 0 10px}
+  /*  Chapters bar chart  */
+  .bchart{display:flex; align-items:flex-end; gap:3px; height:110px; padding-top:6px}
+  .bchart .bc{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%}
+  .bchart .bc .bar2{width:100%; max-width:14px; border-radius:4px 4px 0 0; background:linear-gradient(180deg,var(--gold),var(--red)); min-height:2px}
+  .bchart .bc .lb{font-size:8px; color:var(--sub); margin-top:3px; transform:rotate(-45deg); transform-origin:center; height:16px}
+  /*  Donut  */
+  .donut-wrap{display:flex; align-items:center; gap:16px}
+  .donut{width:104px; height:104px; flex:0 0 104px; border-radius:50%; position:relative}
+  .donut .hole{position:absolute; inset:20px; border-radius:50%; background:#fff; display:grid; place-items:center; font-family:"Songti SC",serif; font-size:18px; font-weight:700}
+  .legend{font-size:11px; color:var(--sub); line-height:1.9}
+  .legend i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px}
+  /*  Wrong-question ranking  */
+  .wrong-item{padding:7px 0; border-bottom:1px dashed var(--line); font-size:11px}
+  .wrong-item:last-child{border:0}
+  .wrong-item .wq{line-height:1.4; margin-bottom:3px}
+  .wrong-item .wm{display:flex; align-items:center; gap:6px}
+  .wrong-item .wm .track{flex:1; height:6px; background:#f6e2dd; border-radius:99px; overflow:hidden}
+  .wrong-item .wm .track i{display:block; height:100%; background:var(--red); border-radius:99px}
+  .wrong-item .wm .pct{color:var(--red); font-weight:700; width:34px; text-align:right}
+  table{width:100%; border-collapse:collapse; font-size:12px}
+  th{text-align:left; color:var(--sub); font-weight:400; font-size:11px; padding:6px 4px; border-bottom:1px solid var(--line)}
+  td{padding:8px 4px; border-bottom:1px solid #f5efe3}
+  tr.me td{background:#fff9ec}
+  .tag{font-size:10px; padding:1px 6px; border-radius:99px; background:#f3eee2; color:var(--sub)}
+
+  /* ---------- 場景圖 / 動畫 ---------- */
+  .scene{position:relative; margin-bottom:12px; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#dfeef2}
+  .scene img{display:block; width:100%; height:156px; object-fit:cover; object-position:center 42%; animation:sceneIn .5s ease both}
+  .scene-cap{
+    position:absolute; left:0; right:0; bottom:0; padding:18px 12px 8px; color:#fff;
+    font-size:13px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,.55);
+    background:linear-gradient(transparent,rgba(30,20,10,.62));
+  }
+  @keyframes sceneIn{from{opacity:0; transform:scale(1.05)} to{opacity:1; transform:scale(1)}}
+  @keyframes floaty{0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)}}
+  @keyframes sway{0%,100%{transform:rotate(-2deg)} 50%{transform:rotate(2deg)}}
+  .shake{animation:shake .35s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)}}
+  .sfx-btn{
+    border:1px solid var(--line); background:#fff; color:var(--sub); font:inherit; font-size:11px;
+    padding:3px 8px; border-radius:999px; cursor:pointer; margin-left:6px; white-space:nowrap;
+  }
+  .sfx-btn.off{opacity:.5}
+
+  /* ---------- 裝備 / 紙娃娃 ---------- */
+  .doll-wrap{
+    background:radial-gradient(circle at 50% 28%, #fff9ea 0%, #f4ecdc 70%);
+    border:1px solid #eadcc0; border-radius:18px; padding:6px 10px; display:flex; justify-content:center;
+  }
+  .doll{width:230px; height:248px; display:block}
+  .doll .floaty{animation:floaty 2.6s ease-in-out infinite; transform-origin:center}
+  .doll .sway{animation:sway 2s ease-in-out infinite; transform-origin:center bottom}
+  .doll .gear{opacity:0; transition:opacity .45s ease}
+  .doll .gear.on{opacity:1}
+  .slot-tabs{display:flex; gap:6px; margin:14px 0 10px; overflow-x:auto; padding-bottom:2px}
+  .slot-tab{
+    border:1px solid var(--line); background:#fff; color:var(--sub); font:inherit; font-size:12px;
+    padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap;
+  }
+  .slot-tab.on{background:var(--red); color:#fff; border-color:var(--red)}
+  .gear-list{display:flex; flex-direction:column; gap:8px}
+  .gear-item{
+    display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line);
+    border-radius:12px; padding:10px 12px;
+  }
+  .gear-item .dot{width:26px; height:26px; border-radius:8px; display:grid; place-items:center; background:#f6efe2; color:var(--sub); font-size:11px; font-weight:700}
+  .gear-item.have{border-color:#e9d8b4; background:linear-gradient(180deg,#fffdf5,#fff8e8)}
+  .gear-item.have .dot{background:var(--gold); color:#fff}
+  .gear-item .gn{flex:1; font-size:13px}
+  .gear-item .gc{font-size:11px; color:var(--sub)}
+  .gear-item.have .gc{color:var(--gold)}
+  .equip-head{display:flex; align-items:center; justify-content:space-between; margin:2px 2px 10px}
+  .equip-head .t{font-family:"Songti SC",serif; font-size:16px}
+  .equip-head .s{font-size:11px; color:var(--sub)}
+
+  /* ---------- 底部 ---------- */
+  nav{display:flex; border-top:1px solid var(--line); background:#fffdf8; padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  nav button{flex:1; border:0; background:transparent; font:inherit; font-size:12px; color:var(--sub); padding:8px 0; border-radius:10px; cursor:pointer}
+  nav button.on{color:var(--red); font-weight:700; background:#fdf3ec}
+
+  /* ---------- 登入頁 ---------- */
+  .login{position:fixed; inset:0; z-index:999; display:flex; align-items:center; justify-content:center; padding:20px; background:radial-gradient(circle at 50% 25%,#fff6e2,#efe1c6 65%,#e4d3b3)}
+  .login.hide{display:none}
+  .login-card{background:#fffdf7; border:1px solid var(--line); border-radius:22px; padding:26px 22px; width:100%; max-width:400px; box-shadow:0 16px 44px rgba(90,70,40,.18); text-align:center}
+  .login-logo{display:block; width:250px; max-width:92%; height:auto; margin:0 auto 8px; background:#fff; border-radius:10px; padding:6px 10px; box-shadow:0 4px 16px rgba(90,70,40,.12)}
+  .login-school{font-family:"Songti SC",serif; font-size:13px; font-weight:700; color:#7d6f5e; line-height:1.5; margin-bottom:2px}
+  .login-title{font-family:"Songti SC",serif; font-size:25px; margin:10px 0 4px}
+  .login-title em{color:var(--red); font-style:normal}
+  .login-sub{color:var(--sub); font-size:12px; margin-bottom:20px}
+  .login-tabs{display:flex; gap:8px; margin-bottom:16px}
+  .login-tabs button{flex:1; border:1.5px solid var(--line); background:#fff; font:inherit; font-size:14px; padding:10px; border-radius:10px; cursor:pointer; color:var(--sub)}
+  .login-tabs button.on{background:var(--red); color:#fff; border-color:var(--red)}
+  .field{margin-bottom:12px; text-align:left}
+  .field label{display:block; font-size:13px; color:var(--sub); margin-bottom:5px}
+  .field input{width:100%; padding:12px; border:1.5px solid var(--line); border-radius:10px; font:inherit; font-size:16px; background:#fffdf8; color:var(--ink)}
+  .field input:focus{outline:none; border-color:var(--red)}
+  .login-go{width:100%; margin-top:6px}
+  .login-err{color:var(--red); font-size:13px; min-height:18px; margin-top:8px}
+  .login-foot{font-size:11px; color:#b0a08c; margin-top:14px}
+
+  /* =========================================================
+     寬屏自適應：電腦 / 平板橫屏自動切成「橫版」
+     窄屏（手機）保持原本的豎版樣式不變。
+     ========================================================= */
+  @media (min-width:900px){
+    body{padding:0; display:block}
+    .app{max-width:none; width:100%; height:100vh; border:0; border-radius:0; box-shadow:none}
+    header{padding:10px 30px; display:flex; align-items:center; gap:30px}
+    .hd-top{flex:0 0 auto; gap:18px}
+    .brand{font-size:24px}
+    .hd-stat{flex:1; max-width:640px; margin-top:0}
+    main{padding:18px 30px 22px}
+
+    /* 答題：左場景圖 + 右題目（橫版核心） */
+    main[data-view="quiz"]{
+      display:grid; min-height:0; overflow:hidden;
+      grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);
+      grid-template-rows:auto minmax(0,1fr);
+      grid-template-areas:"top top" "scene card";
+      gap:14px 26px;
+    }
+    main[data-view="quiz"] .quiz-top{grid-area:top; margin:0; align-items:center}
+    main[data-view="quiz"] .quiz-top .pbar{height:8px}
+    main[data-view="quiz"] .scene{grid-area:scene; margin:0; height:100%; border-radius:18px}
+    main[data-view="quiz"] .scene img{height:100%; min-height:0}
+    main[data-view="quiz"] .scene-cap{font-size:22px; padding:46px 22px 20px}
+    main[data-view="quiz"] .q-card{grid-area:card; display:flex; flex-direction:column; overflow-y:auto; padding:24px 28px}
+    main[data-view="quiz"] .q-text{font-size:26px; margin-bottom:18px}
+    main[data-view="quiz"] .opt{font-size:18px; padding:16px 18px}
+    main[data-view="quiz"] .opts{margin-top:4px}
+    main[data-view="quiz"] .fb{margin-top:auto; padding-top:14px}
+
+    /* 關卡地圖：4 列 */
+    main[data-view="map"] .nodes{grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px}
+    main[data-view="map"] .vol{max-width:1320px; margin:0 auto 22px}
+    main[data-view="map"] .node{padding:14px}
+    main[data-view="map"] .node .nt{font-size:15px; white-space:normal}
+    main[data-view="map"] .node .badge{flex-basis:32px; height:32px; font-size:14px}
+
+    /* 卡冊：6 列 */
+    main[data-view="cards"] .cards{grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px}
+
+    /* 裝備：立繪放大 + 裝備雙列 */
+    main[data-view="equip"] .hero-box{height:360px}
+    main[data-view="equip"] .doll{width:300px; height:324px}
+    main[data-view="equip"] .gear-list{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+
+    /* 結算：橫向铺开 */
+    main[data-view="result"] .result{max-width:720px; margin:0 auto}
+    main[data-view="result"] .bigstars{font-size:56px}
+
+    /* 老師看板：圖表區雙列 */
+    main[data-view="teacher"] .kpis{max-width:none}
+    main[data-view="teacher"] .panel{max-width:none}
+    main[data-view="teacher"] .bchart .bc .lb{font-size:10px}
+  }
+
+  /* ---------- 選擇聲音面板 ---------- */
+  .vp-mask{position:fixed;inset:0;z-index:1000;background:rgba(30,24,18,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+  .vp-box{background:#fffdf7;border:1px solid var(--line);border-radius:18px;width:100%;max-width:520px;max-height:84vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .vp-hd{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--line);font-family:"Songti SC",serif;font-size:17px;font-weight:700}
+  .vp-x{border:0;background:#f3ecdf;color:var(--sub);font:inherit;font-size:13px;padding:5px 12px;border-radius:99px;cursor:pointer}
+  .vp-tip{font-size:12px;color:var(--sub);padding:10px 18px;background:#faf6ee;line-height:1.6}
+  .vp-list{overflow-y:auto;padding:8px 12px 16px}
+  .vp-row{display:flex;align-items:center;gap:8px;padding:10px 8px;border-bottom:1px dashed var(--line)}
+  .vp-row.on{background:#fff7e6;border-radius:10px}
+  .vp-name{flex:1;font-size:13px;line-height:1.35;word-break:break-word}
+  .vp-lang{display:inline-block;font-size:10px;color:var(--sub);background:#f3eee2;border-radius:6px;padding:1px 6px;margin-left:6px}
+  .vp-try,.vp-use{border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:12px;padding:7px 10px;border-radius:9px;cursor:pointer;white-space:nowrap}
+  .vp-try:hover{border-color:var(--gold)}
+  .vp-use{background:var(--red);color:#fff;border-color:var(--red)}
+  .vp-row.on .vp-use{background:var(--green);border-color:var(--green)}
+  .vp-empty{padding:22px 18px;text-align:center;color:var(--sub);font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<div class="login" id="loginOverlay">
+  <div class="login-card">
+    <img class="login-logo" src="img/school-logo.webp" alt="基督教香港信義會宏信書院">
+    <div class="login-school">基督教香港信義會宏信書院</div>
+    <div class="login-title">西遊<em>記</em> · 取經闖關</div>
+    <div class="login-sub">三年級整本書閱讀 · 答題成長遊戲</div>
+    <div class="login-tabs">
+      <button id="tabStudent" class="on">學生登入</button>
+      <button id="tabTeacher">老師登入</button>
+    </div>
+    <div id="studentForm">
+      <div class="field"><label>班級</label><input id="loginClass" placeholder="例如：3A" maxlength="12"></div>
+      <div class="field"><label>姓名</label><input id="loginName" placeholder="請輸入姓名" maxlength="20"></div>
+      <button class="btn login-go" id="studentGo">開始闖關</button>
+    </div>
+    <div id="teacherForm" style="display:none">
+      <div class="field"><label>老師密碼</label><input id="loginPwd" type="password" placeholder="請輸入密碼"></div>
+      <button class="btn login-go" id="teacherGo">進入後台</button>
+    </div>
+    <div class="login-err" id="loginErr"></div>
+    <div class="login-foot">資料只保存在本機瀏覽器，不上傳網絡</div>
+  </div>
+</div>
+
+<div class="app" id="mainApp" style="display:none">
+  <header>
+    <div class="hd-top">
+      <div class="brand">西遊<em>記</em> · 取經闖關</div>
+      <div class="hd-right">
+        <button class="sfx-btn" id="exportBtn">導出</button>
+        <button class="sfx-btn" id="sfxBtn">音效 開</button>
+        <span class="rank" id="rankChip">花果山小猴</span>
+      </div>
+    </div>
+    <div class="hd-stat">
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="hd-num"><span id="statText">0 / 36 關 · 0 星</span><span id="nextTip"></span></div>
+    </div>
+  </header>
+
+  <main id="main"></main>
+
+  <nav>
+    <button data-tab="map" class="on">闖關</button>
+    <button data-tab="equip">裝備</button>
+    <button data-tab="cards">卡冊</button>
+    <button data-tab="teacher" id="navTeacher" style="display:none">老師看板</button>
+  </nav>
+</div>
+
+<script>window.DATA = {"VOLUMES":[{"id":1,"name":"大聖出世","range":"第 1-6 章","theme":"#c0392b"},{"id":2,"name":"踏上取經路","range":"第 7-12 章","theme":"#d98324"},{"id":3,"name":"妖魔攔路","range":"第 13-18 章","theme":"#2e7d64"},{"id":4,"name":"磨難重重","range":"第 19-24 章","theme":"#3a6ea5"},{"id":5,"name":"西行險境","range":"第 25-30 章","theme":"#7b5ea7"},{"id":6,"name":"靈山取經","range":"第 31-36 章","theme":"#a8452f"}],"CHAPTERS":[{"id":1,"vol":1,"title":"美猴王出世","page":8,"card":"花果山石猴"},{"id":2,"vol":1,"title":"孫悟空借寶","page":13,"card":"如意金箍棒"},{"id":3,"vol":1,"title":"大鬧天宮","page":18,"card":"蟠桃園"},{"id":4,"vol":1,"title":"大戰二郎神","page":23,"card":"三尖兩刃刀"},{"id":5,"vol":1,"title":"被鎮五行山","page":28,"card":"五行山封條"},{"id":6,"vol":1,"title":"孫悟空拜師","page":33,"card":"緊箍兒"},{"id":7,"vol":2,"title":"弟子齊聚取經隊","page":38,"card":"九齒釘鈀"},{"id":8,"vol":2,"title":"偷食人蔘果","page":44,"card":"人蔘果"},{"id":9,"vol":2,"title":"三打白骨精","page":50,"card":"白骨精假身"},{"id":10,"vol":2,"title":"黃袍怪劫唐僧","page":56,"card":"黃袍"},{"id":11,"vol":2,"title":"大戰黃袍怪","page":59,"card":"奎木狼星"},{"id":12,"vol":2,"title":"初遇銀角大王","page":64,"card":"紫金紅葫蘆"},{"id":13,"vol":3,"title":"大戰銀角大王","page":69,"card":"羊脂玉淨瓶"},{"id":14,"vol":3,"title":"烏雞國除妖","page":74,"card":"烏雞國玉圭"},{"id":15,"vol":3,"title":"八戒哭師父","page":79,"card":"八戒的眼淚"},{"id":16,"vol":3,"title":"火雲洞遇妖","page":83,"card":"火尖槍"},{"id":17,"vol":3,"title":"大戰紅孩兒","page":87,"card":"善財童子"},{"id":18,"vol":3,"title":"三妖伏誅","page":91,"card":"虎鹿羊三力"},{"id":19,"vol":4,"title":"通天河遇妖","page":98,"card":"通天河冰面"},{"id":20,"vol":4,"title":"青牛怪作怪","page":103,"card":"金剛琢"},{"id":21,"vol":4,"title":"險過女兒國","page":109,"card":"通關文牒"},{"id":22,"vol":4,"title":"真假孫悟空","page":115,"card":"六耳獼猴"},{"id":23,"vol":4,"title":"三借芭蕉扇","page":120,"card":"芭蕉扇"},{"id":24,"vol":4,"title":"降伏牛魔王","page":125,"card":"牛魔王鐵棍"},{"id":25,"vol":5,"title":"碧波潭奪寶","page":132,"card":"舍利佛寶"},{"id":26,"vol":5,"title":"計勝黃眉怪","page":136,"card":"金鐃"},{"id":27,"vol":5,"title":"計盜紫金鈴","page":141,"card":"紫金鈴"},{"id":28,"vol":5,"title":"盤絲洞大戰","page":146,"card":"蜘蛛絲"},{"id":29,"vol":5,"title":"獅駝洞鬥妖","page":151,"card":"陰陽二氣瓶"},{"id":30,"vol":5,"title":"比丘國降妖","page":158,"card":"白鹿角"},{"id":31,"vol":6,"title":"無底洞捉鼠","page":163,"card":"繡花鞋"},{"id":32,"vol":6,"title":"大戰九頭怪","page":168,"card":"九頭怪羽"},{"id":33,"vol":6,"title":"玄英洞收妖","page":174,"card":"犀牛角"},{"id":34,"vol":6,"title":"大戰玉兔精","page":178,"card":"玉兔杵"},{"id":35,"vol":6,"title":"西天見佛祖","page":183,"card":"無字經"},{"id":36,"vol":6,"title":"取回真經","page":188,"card":"真經五千卷"}],"QUESTIONS":{"1":[{"q":"孫悟空是從什麼地方出生的？","o":["石頭裏","大樹上","河水裏"],"a":0,"tip":"花果山頂的仙石裂開，蹦出一隻石猴。"},{"q":"石猴第一個跳進水簾洞，猴子們推舉他做什麼？","o":["美猴王","玉皇大帝","山神"],"a":0,"tip":"敢進水簾洞的猴子當上了王，叫\"美猴王\"。"},{"q":"孫悟空的老家是哪座山？","o":["花果山","五行山","火焰山"],"a":0,"tip":"花果山在水簾洞上頭，是猴子的家。"},{"q":"石猴跳過瀑布後，發現後面藏着什麼？","o":["一個山洞","一座小橋","一棵大樹"],"a":0,"tip":"瀑布後面是個寬闊的山洞，叫作水簾洞。"},{"q":"猴子們為什麼肯讓石猴當王？","o":["他敢跳進瀑布找到住處","他年紀最大","他力氣最小"],"a":0,"tip":"他為大家找到了安身的地方，猴子們都服他。"}],"2":[{"q":"孫悟空到東海龍宮借到了什麼寶貝？","o":["金箍棒","芭蕉扇","紫金鈴"],"a":0,"tip":"定海神針變成如意金箍棒，跟了孫悟空一路。"},{"q":"金箍棒不用的時候，孫悟空把它放在哪裏？","o":["耳朵裏","袖子裏","靴子裏"],"a":0,"tip":"金箍棒能變大變小，小到像繡花針，正好塞進耳朵。"},{"q":"龍王爲什麼不願意把金箍棒借出去？","o":["那是龍宮的鎮海之寶","棒子太重拿不動","棒子已經壞了"],"a":0,"tip":"鎮海之寶被拿走，龍王很生氣，纔去天宮告狀。"},{"q":"孫悟空到東海龍宮借寶，去的是哪一片海？","o":["東海","南海","西海"],"a":0,"tip":"東海龍宮裏有許多寶貝，金箍棒就放在那裏。"},{"q":"金箍棒原本是龍宮裏的什麼？","o":["定海神針","划船的槳","量水的尺"],"a":0,"tip":"它本是龍宮的定海神針，能隨心意變大變小。"}],"3":[{"q":"玉帝第一次給孫悟空封的官是什麼？","o":["弼馬溫","齊天大聖","天蓬元帥"],"a":0,"tip":"弼馬溫是養馬的小官，孫悟空知道後氣壞了。"},{"q":"孫悟空嫌官太小，回花果山自封什麼？","o":["齊天大聖","美猴王","孫行者"],"a":0,"tip":"\"齊天大聖\"就是跟天一樣大的聖人。"},{"q":"孫悟空大鬧天宮時，偷喫了什麼？","o":["蟠桃和仙丹","人蔘果","唐僧的乾糧"],"a":0,"tip":"蟠桃園裏的大桃子，加上太上老君的仙丹。"},{"q":"孫悟空當弼馬溫時，負責養什麼？","o":["天馬","小狗","金魚"],"a":0,"tip":"弼馬溫就是管馬的小官，悟空知道後很生氣。"},{"q":"孫悟空知道弼馬溫是個小官後，怎麼做？","o":["氣得回了花果山","繼續乖乖養馬","去求玉帝升官"],"a":0,"tip":"他一怒之下回到花果山，自封齊天大聖。"}],"4":[{"q":"玉帝派誰去捉拿孫悟空？","o":["二郎神","哪吒","牛魔王"],"a":0,"tip":"二郎神住在灌江口，額頭上有第三隻眼。"},{"q":"二郎神和孫悟空比試的主要本領是什麼？","o":["變化","跑得快","力氣大"],"a":0,"tip":"你變麻雀我變老鷹，一路變來變去。"},{"q":"最後孫悟空是被誰的寶貝打中的？","o":["太上老君的金剛琢","龍王的金箍棒","鐵扇公主的扇子"],"a":0,"tip":"太上老君在天上扔下金剛琢，正打中孫悟空的頭。"},{"q":"二郎神住在什麼地方？","o":["灌江口","花果山","火焰山"],"a":0,"tip":"二郎神住在灌江口，額頭上還有第三隻眼。"},{"q":"孫悟空和二郎神比變化時，悟空先變成什麼？","o":["麻雀","老鷹","老虎"],"a":0,"tip":"悟空變麻雀，二郎神就變老鷹來捉他。"}],"5":[{"q":"孫悟空被壓在什麼山下？","o":["五行山","花果山","火焰山"],"a":0,"tip":"如來佛伸出手掌，化成五行山壓住了他。"},{"q":"誰在五行山上貼了封條？","o":["如來佛","玉皇大帝","觀音菩薩"],"a":0,"tip":"封條上寫着六個字，山才壓得住孫悟空。"},{"q":"孫悟空被壓在山下多少年？","o":["五百年","一百年","一千年"],"a":0,"tip":"整整五百年，直到唐僧路過。"},{"q":"如來佛和孫悟空打賭，賭的是什麼？","o":["能不能跳出他的手掌","誰的力氣大","誰變得多"],"a":0,"tip":"悟空以為一個筋斗就贏了，其實還在如來手心裏。"},{"q":"孫悟空翻筋斗以為到了天邊，其實在哪裏？","o":["如來佛的手掌心","花果山","龍宮"],"a":0,"tip":"怎麼翻都翻不出去，最後被壓在五行山下。"}],"6":[{"q":"唐僧在哪裏救出了孫悟空？","o":["五行山","火雲洞","流沙河"],"a":0,"tip":"唐僧揭下封條，山裂開了。"},{"q":"唐僧給孫悟空起了什麼名字？","o":["孫行者","孫大聖","孫長老"],"a":0,"tip":"做了取經人的徒弟，就叫\"行者\"。"},{"q":"觀音給唐僧的金箍有什麼用？","o":["管住孫悟空的脾氣","裝東西用","當錢花"],"a":0,"tip":"孫悟空戴上金箍，不聽話時唐僧就唸緊箍咒。"},{"q":"唐僧揭下封條後，孫悟空是怎麼出來的？","o":["山裂開，他跳了出來","自己慢慢爬出來","觀音來打開"],"a":0,"tip":"封條一揭，五行山裂開，悟空蹦了出來。"},{"q":"孫悟空不聽話時，是誰唸緊箍咒？","o":["唐僧","觀音菩薩","玉皇大帝"],"a":0,"tip":"唐僧一唸咒，悟空就頭痛，只好聽話。"}],"7":[{"q":"豬八戒原來是天上的什麼官？","o":["天蓬元帥","弼馬溫","捲簾大將"],"a":0,"tip":"天蓬元帥喝醉了闖禍，被貶下凡。"},{"q":"沙僧原來住在哪裏？","o":["流沙河","通天河","碧波潭"],"a":0,"tip":"流沙河裏住着一個喫人的妖怪，就是沙僧。"},{"q":"白龍馬原來是誰的兒子？","o":["西海龍王","東海龍王","牛魔王"],"a":0,"tip":"西海龍王的三太子犯了錯，變成白馬馱唐僧。"},{"q":"豬八戒被貶下凡後，住在哪裏？","o":["高老莊","花果山","流沙河"],"a":0,"tip":"八戒在高老莊上門做女婿，後來被悟空收服。"},{"q":"沙僧原來在天宮當什麼官？","o":["捲簾大將","弼馬溫","天蓬元帥"],"a":0,"tip":"捲簾大將失手打碎琉璃盞，被貶到流沙河。"}],"8":[{"q":"人蔘果長在誰的觀裏？","o":["鎮元大仙的五莊觀","觀音的南海","如來佛的靈山"],"a":0,"tip":"五莊觀裏的人蔘果樹，三千年才結一次果。"},{"q":"人蔘果長得像什麼？","o":["剛出生的小孩","大桃子","紅蘋果"],"a":0,"tip":"果子像小娃娃，所以唐僧不敢喫。"},{"q":"孫悟空一氣之下推倒了什麼？","o":["人蔘果樹","五莊觀的牆","取經的行李"],"a":0,"tip":"樹倒了，鎮元大仙把師徒四人全抓住了。"},{"q":"五莊觀的人蔘果樹，多久才結一次果？","o":["三千年","三年","三百年"],"a":0,"tip":"這棵樹三千年才結一次果，果子十分珍貴。"},{"q":"孫悟空推倒果樹後，鎮元大仙怎麼做？","o":["把師徒四人抓起來","請他們喫果子","當場原諒了他們"],"a":0,"tip":"鎮元大仙很生氣，把師徒四人全都捉住。"}],"9":[{"q":"白骨精第一次變成了什麼？","o":["送飯的姑娘","老爺爺","小和尚"],"a":0,"tip":"她一變再變，都是想騙唐僧。"},{"q":"白骨精一共變了幾次？","o":["三次","一次","五次"],"a":0,"tip":"姑娘、老婆婆、老公公，三次都被孫悟空看穿。"},{"q":"唐僧爲什麼趕走孫悟空？","o":["以爲他打死了好人","嫌他走得太慢","他要回花果山"],"a":0,"tip":"唐僧看不出妖怪，只看見\"人命\"，就把孫悟空趕走了。"},{"q":"白骨精第二次變成什麼來騙唐僧？","o":["老婆婆","小姑娘","老公公"],"a":0,"tip":"她先變姑娘，再變老婆婆，最後變老公公。"},{"q":"孫悟空用什麼打白骨精？","o":["金箍棒","芭蕉扇","九齒釘鈀"],"a":0,"tip":"火眼金睛認出妖怪，金箍棒一棒打下去。"}],"10":[{"q":"唐僧被誰抓走了？","o":["黃袍怪","紅孩兒","白骨精"],"a":0,"tip":"黃袍怪住在波月洞。"},{"q":"黃袍怪把唐僧變成了什麼？","o":["老虎","石頭","白馬"],"a":0,"tip":"唐僧被變成老虎關在籠子裏，只有孫悟空能救。"},{"q":"誰去花果山請孫悟空回來救師父？","o":["豬八戒","沙僧","白龍馬"],"a":0,"tip":"八戒用\"激將法\"，把孫悟空請了回來。"},{"q":"黃袍怪住在哪個洞裏？","o":["波月洞","火雲洞","盤絲洞"],"a":0,"tip":"黃袍怪住在波月洞，把唐僧抓了進去。"},{"q":"唐僧被變成老虎後，被關在哪裏？","o":["籠子裏","山洞裏","井裏"],"a":0,"tip":"唐僧被變成老虎，關在籠子裏等人來救。"}],"11":[{"q":"黃袍怪原來是天上的什麼星宿？","o":["奎木狼","天蓬元帥","太白金星"],"a":0,"tip":"他是二十八星宿裏的奎木狼下凡。"},{"q":"孫悟空查清黃袍怪的來歷後，誰把他收回天上？","o":["玉帝派來的星神","觀音菩薩","如來佛"],"a":0,"tip":"查明來歷，玉帝派人收他回去。"},{"q":"救回唐僧以後，師徒四人怎麼樣了？","o":["和好，繼續西行","各走各的路","回長安不去了"],"a":0,"tip":"誤會解開，師徒和好，繼續往西天走。"},{"q":"孫悟空怎樣查清楚黃袍怪的來歷？","o":["上天去查星宿","問唐僧","問土地公"],"a":0,"tip":"查到他是奎木狼下凡，悟空就去找玉帝。"},{"q":"黃袍怪被收回天上後，唐僧怎麼樣了？","o":["變回了人","還是老虎","不見了"],"a":0,"tip":"妖怪一走，唐僧就恢復了原來的樣子。"}],"12":[{"q":"銀角大王手裏最厲害的寶貝是什麼？","o":["紫金紅葫蘆","芭蕉扇","金剛琢"],"a":0,"tip":"叫一聲名字，答應了就會被裝進葫蘆。"},{"q":"銀角大王用什麼辦法讓孫悟空揹他？","o":["變成受傷的道士","變成小孩","變成老虎"],"a":0,"tip":"孫悟空揹着他，被三座大山壓住。"},{"q":"銀角大王的哥哥是誰？","o":["金角大王","牛魔王","黃袍怪"],"a":0,"tip":"金角、銀角是兩兄弟，一起守着蓮花洞。"},{"q":"金角、銀角兩兄弟住在哪個洞？","o":["蓮花洞","波月洞","火雲洞"],"a":0,"tip":"兩兄弟守著蓮花洞，等唐僧師徒路過。"},{"q":"銀角大王叫名字，誰答應了會被怎樣？","o":["裝進葫蘆裏","變成石頭","昏倒在地"],"a":0,"tip":"紫金紅葫蘆很厲害，答應一聲就被裝進去。"}],"13":[{"q":"孫悟空被銀角大王裝進了什麼裏面？","o":["葫蘆","鐵籠","水缸"],"a":0,"tip":"被裝進葫蘆，差點化成水。"},{"q":"孫悟空最後用什麼辦法贏了銀角大王？","o":["用假葫蘆換真葫蘆","直接打死了他","請龍王下雨"],"a":0,"tip":"他變出一個假葫蘆，把真葫蘆騙到手。"},{"q":"金角、銀角原來是哪位神仙的童子？","o":["太上老君","如來佛","玉皇大帝"],"a":0,"tip":"他們是太上老君看金爐、銀爐的童子。"},{"q":"孫悟空被裝進葫蘆後，差點變成什麼？","o":["水","石頭","灰燼"],"a":0,"tip":"葫蘆裏很厲害，悟空差點化了水，後來變小蟲逃走。"},{"q":"金角、銀角的寶貝原本是誰的？","o":["太上老君","觀音菩薩","如來佛"],"a":0,"tip":"那些寶貝本是太上老君煉丹用的器物。"}],"14":[{"q":"烏雞國的國王是被誰推下井的？","o":["假國王","黃袍怪","牛魔王"],"a":0,"tip":"假國王佔了王位，把真國王推進井裏。"},{"q":"誰託夢給唐僧，請他幫忙？","o":["烏雞國國王","觀音菩薩","太上老君"],"a":0,"tip":"國王的鬼魂夜裏來找唐僧喊冤。"},{"q":"假國王的真身是什麼？","o":["青毛獅子","白鹿","老虎"],"a":0,"tip":"它是文殊菩薩的坐騎青毛獅子。"},{"q":"真國王在井裏待了多久？","o":["三年","三十年","三百天"],"a":0,"tip":"國王在井裏待了三年，悟空把他救了上來。"},{"q":"假國王原本是誰的坐騎？","o":["文殊菩薩","觀音菩薩","普賢菩薩"],"a":0,"tip":"它是文殊菩薩的青毛獅子。"}],"15":[{"q":"這一章裏哭師父的是誰？","o":["豬八戒","孫悟空","沙僧"],"a":0,"tip":"八戒以爲師父沒了，坐在路邊大哭。"},{"q":"豬八戒爲什麼哭？","o":["以爲師父被妖怪喫了","自己肚子餓","行李丟了"],"a":0,"tip":"師父不見了，他先想到的是\"散夥\"。"},{"q":"孫悟空怎樣勸豬八戒？","o":["說師父還活着，一起去救","讓他自己回高老莊","陪他一起哭"],"a":0,"tip":"孫悟空看得清：師父只是被抓走，還活着。"},{"q":"豬八戒一遇到困難，最常說想回到哪裏？","o":["高老莊","花果山","流沙河"],"a":0,"tip":"八戒老喊著要回高老莊，不想取經了。"},{"q":"孫悟空告訴八戒，師父只是被妖怪怎樣了？","o":["抓走了","喫掉了","變成石頭"],"a":0,"tip":"悟空說師父還活著，只是被抓走，要去救。"}],"16":[{"q":"紅孩兒住在哪裏？","o":["火雲洞","盤絲洞","蓮花洞"],"a":0,"tip":"號山枯松澗的火雲洞。"},{"q":"紅孩兒最厲害的絕技是什麼？","o":["三昧真火","七十二變","呼風喚雨"],"a":0,"tip":"三昧真火用水澆不滅，孫悟空喫了大虧。"},{"q":"紅孩兒是誰的兒子？","o":["牛魔王和鐵扇公主","黃袍怪","龍王"],"a":0,"tip":"所以後面借芭蕉扇時，鐵扇公主記恨孫悟空。"},{"q":"紅孩兒住在什麼山？","o":["號山","花果山","五行山"],"a":0,"tip":"號山枯松澗有個火雲洞，就是紅孩兒的家。"},{"q":"孫悟空用水澆三昧真火，結果怎樣？","o":["火越燒越旺","火立刻滅了","水變成冰"],"a":0,"tip":"三昧真火怕不了水，悟空反被火煙嗆壞了。"}],"17":[{"q":"孫悟空請誰幫忙收服紅孩兒？","o":["觀音菩薩","如來佛","二郎神"],"a":0,"tip":"觀音用淨瓶裏的水滅了三昧真火。"},{"q":"紅孩兒後來被觀音收爲什麼？","o":["善財童子","守山神","小和尚"],"a":0,"tip":"從此跟在觀音身邊，做了善財童子。"},{"q":"紅孩兒用什麼辦法騙過了豬八戒？","o":["變成觀音的樣子","變成唐僧的樣子","送他一個西瓜"],"a":0,"tip":"八戒信了假觀音，才被抓住。"},{"q":"觀音菩薩用什麼滅了紅孩兒的三昧真火？","o":["淨瓶裏的水","金箍棒","芭蕉扇"],"a":0,"tip":"觀音的淨瓶裝著海水，一澆就把火滅了。"},{"q":"紅孩兒做善財童子後，跟觀音住在哪裏？","o":["南海","花果山","靈山"],"a":0,"tip":"善財童子跟在觀音身邊，住在南海紫竹林。"}],"18":[{"q":"車遲國三個妖怪大仙分別是什麼變的？","o":["虎、鹿、羊","獅、象、鷹","豬、牛、蛇"],"a":0,"tip":"虎力、鹿力、羊力三個大仙。"},{"q":"三個大仙和孫悟空比試什麼？","o":["求雨、坐禪、砍頭","跑步、游泳","寫字、算數"],"a":0,"tip":"一場一場比下來，三個大仙都輸了。"},{"q":"三個妖怪最後的結局是什麼？","o":["現出原形被除掉","被唐僧收爲徒弟","逃回天上"],"a":0,"tip":"原形一現，就是虎、鹿、羊三隻野獸。"},{"q":"三個大仙中，哪一個是老虎變的？","o":["虎力大仙","鹿力大仙","羊力大仙"],"a":0,"tip":"虎力、鹿力、羊力，名字就說明了原形。"},{"q":"孫悟空和三妖比求雨，最後誰贏了？","o":["孫悟空","虎力大仙","鹿力大仙"],"a":0,"tip":"悟空請來龍王，一場雨下得又大又及時。"}],"19":[{"q":"通天河邊的村民每年要替妖怪做什麼？","o":["送童男童女","送米和油","修一座廟"],"a":0,"tip":"妖怪年年要一對小孩，村民苦不堪言。"},{"q":"通天河妖怪的真身是什麼？","o":["金魚精","鯉魚精","烏龜精"],"a":0,"tip":"它是觀音蓮花池裏的金魚。"},{"q":"誰幫孫悟空收服了通天河的妖怪？","o":["觀音菩薩","二郎神","太上老君"],"a":0,"tip":"觀音提着竹籃來收魚，叫\"魚籃觀音\"。"},{"q":"孫悟空和八戒變成什麼，去對付通天河妖怪？","o":["童男童女","老爺爺老婆婆","魚和蝦"],"a":0,"tip":"悟空變童男、八戒變童女，等在祭祀的地方。"},{"q":"觀音收通天河妖怪時，用什麼把它裝走？","o":["竹籃","淨瓶","葫蘆"],"a":0,"tip":"觀音提著竹籃來，所以叫魚籃觀音。"}],"20":[{"q":"青牛怪用什麼寶貝收走了孫悟空的武器？","o":["一個白森森的圈子","一把扇子","一個葫蘆"],"a":0,"tip":"金剛琢什麼都能套走。"},{"q":"青牛怪是誰的坐騎？","o":["太上老君","如來佛","玉皇大帝"],"a":0,"tip":"太上老君的青牛偷跑下界。"},{"q":"孫悟空請來天兵天將，結果怎樣？","o":["兵器也都被圈子收走了","一下就打死了妖怪","妖怪投降了"],"a":0,"tip":"來多少收多少，只能去求太上老君。"},{"q":"金剛琢能把什麼東西套走？","o":["各種兵器","房子","河水"],"a":0,"tip":"悟空的金箍棒、天兵的兵器，都被圈子套走了。"},{"q":"孫悟空最後請誰來收服青牛怪？","o":["太上老君","觀音菩薩","如來佛"],"a":0,"tip":"主人一到，青牛就乖乖跟著回去了。"}],"21":[{"q":"女兒國裏爲什麼讓唐僧覺得奇怪？","o":["國裏沒有男人","國裏沒有水","國裏沒有房子"],"a":0,"tip":"這裏是只有女子的國度。"},{"q":"女兒國女王想留唐僧做什麼？","o":["留下來當國王的丈夫","當國師","當醫生"],"a":0,"tip":"女王想招唐僧做丈夫，把國家讓給他。"},{"q":"唐僧最後是怎樣離開女兒國的？","o":["假意答應，趁機離開","打退了士兵","等女王改主意"],"a":0,"tip":"取經的心不變，只能想辦法脫身。"},{"q":"唐僧離開女兒國時，女王給了他什麼？","o":["通關文牒","金箍棒","芭蕉扇"],"a":0,"tip":"女王在通關文牒上蓋印，唐僧才能繼續赶路。"},{"q":"唐僧和八戒喝了子母河的水後，肚子怎麼了？","o":["疼了起來","變大了","不餓了"],"a":0,"tip":"子母河的水讓人肚子疼，後來喝落胎泉水才好。"}],"22":[{"q":"假孫悟空是誰變的？","o":["六耳獼猴","白骨精","黃眉怪"],"a":0,"tip":"六耳獼猴長得和孫悟空一模一樣。"},{"q":"真假孫悟空最後找誰分辨？","o":["如來佛","玉皇大帝","觀音菩薩"],"a":0,"tip":"觀音、玉帝、地藏都分不出，最後找到如來。"},{"q":"六耳獼猴最後被誰打死？","o":["孫悟空","如來佛","觀音"],"a":0,"tip":"假的一除，師徒才重新上路。"},{"q":"假孫悟空和真孫悟空長得怎樣？","o":["一模一樣","完全不同","一個高一個矮"],"a":0,"tip":"連唐僧和觀音都分不出誰真誰假。"},{"q":"如來佛怎樣認出假悟空？","o":["說出他的真身","用金箍棒打","問唐僧"],"a":0,"tip":"如來一開口說出六耳獼猴，假悟空慌了。"}],"23":[{"q":"火焰山的火要用什麼才能扇滅？","o":["芭蕉扇","金箍棒","淨瓶水"],"a":0,"tip":"一扇熄火，二扇生風，三扇下雨。"},{"q":"芭蕉扇是誰的寶貝？","o":["鐵扇公主","觀音菩薩","太上老君"],"a":0,"tip":"鐵扇公主是牛魔王的妻子、紅孩兒的母親。"},{"q":"孫悟空一共借了幾次芭蕉扇？","o":["三次","一次","五次"],"a":0,"tip":"第一次被騙，第二次被變，第三次才成。"},{"q":"鐵扇公主為什麼不肯借扇子？","o":["記恨悟空害了紅孩兒","扇子壞了","她自己要用"],"a":0,"tip":"紅孩兒被觀音收走，她把恩怨記在悟空頭上。"},{"q":"第一次借扇失敗後，悟空變成什麼鑽進茶裏？","o":["小蟲","小鳥","小魚"],"a":0,"tip":"悟空變作小蟲藏在茶裏，混進了鐵扇公主的肚子。"}],"24":[{"q":"牛魔王是誰的丈夫？","o":["鐵扇公主","白骨精","玉兔精"],"a":0,"tip":"夫妻倆守着芭蕉扇，不肯借。"},{"q":"牛魔王變成誰的樣子，把扇子騙了回去？","o":["豬八戒","唐僧","沙僧"],"a":0,"tip":"孫悟空剛拿到扇子，又被\"假八戒\"騙走。"},{"q":"最後誰幫孫悟空降伏了牛魔王？","o":["哪吒和天兵天將","觀音菩薩","二郎神"],"a":0,"tip":"天兵天將一起來，牛魔王才被制住。"},{"q":"牛魔王和孫悟空從前是什麼關係？","o":["結拜兄弟","師徒","鄰居"],"a":0,"tip":"當年在花果山，悟空和牛魔王結為兄弟。"},{"q":"哪吒用什麼制住了牛魔王？","o":["風火輪","金箍棒","芭蕉扇"],"a":0,"tip":"哪吒踩著風火輪，又把牛魔王捆了起來。"}],"25":[{"q":"碧波潭的妖怪偷走了什麼？","o":["塔上的佛寶","國王的玉璽","寺裏的鐘"],"a":0,"tip":"祭賽國金光寺塔上的佛寶被偷，和尚受了冤。"},{"q":"偷佛寶的妖怪是誰？","o":["九頭蟲","青牛怪","黃眉怪"],"a":0,"tip":"碧波潭裏的九頭蟲。"},{"q":"誰幫孫悟空一起打九頭蟲？","o":["二郎神和梅山兄弟","哪吒","龍王"],"a":0,"tip":"二郎神剛好路過，幫了大忙。"},{"q":"祭賽國的和尚為什麼受冤？","o":["塔上的佛寶被偷了","他們偷了東西","他們不唸經"],"a":0,"tip":"佛寶不見了，國王以為是和尚偷的。"},{"q":"九頭蟲藏在什麼地方？","o":["碧波潭水底","花果山","靈山"],"a":0,"tip":"九頭蟲躲在潭底，二郎神幫忙才找出來。"}],"26":[{"q":"黃眉怪假扮成誰，騙了唐僧師徒？","o":["如來佛","觀音菩薩","玉皇大帝"],"a":0,"tip":"他建了個\"小雷音寺\"，專等唐僧來拜。"},{"q":"黃眉怪最厲害的寶貝是什麼？","o":["金鐃和人種袋","芭蕉扇","葫蘆"],"a":0,"tip":"金鐃扣住孫悟空，人種袋裝走了天兵。"},{"q":"最後誰收服了黃眉怪？","o":["彌勒佛","如來佛","太上老君"],"a":0,"tip":"他本是彌勒佛跟前的黃眉童子。"},{"q":"黃眉怪蓋了一座什麼寺來騙唐僧？","o":["小雷音寺","大雷音寺","觀音寺"],"a":0,"tip":"他假扮如來，唐僧一看雷音寺就拜了下去。"},{"q":"黃眉怪原本是誰跟前的童子？","o":["彌勒佛","如來佛","太上老君"],"a":0,"tip":"他是彌勒佛的黃眉童子，偷了寶貝下界。"}],"27":[{"q":"紫金鈴是誰的寶貝？","o":["賽太歲","鐵扇公主","金角大王"],"a":0,"tip":"賽太歲用它放火、放煙、放沙。"},{"q":"孫悟空用什麼辦法拿到了紫金鈴？","o":["變作小妖，用假鈴換真鈴","直接搶走","請龍王幫忙"],"a":0,"tip":"他變作小妖\"有來有去\"，把寶貝換了出來。"},{"q":"賽太歲的真身是什麼？","o":["金毛犼","青毛獅子","白鹿"],"a":0,"tip":"它是觀音菩薩的坐騎金毛犼。"},{"q":"賽太歲抓走了誰？","o":["朱紫國的王后","唐僧","小女孩"],"a":0,"tip":"賽太歲搶走了金聖宮娘娘，國王很著急。"},{"q":"孫悟空變的小妖叫什麼名字？","o":["有來有去","小鑽風","金角"],"a":0,"tip":"悟空變作小妖有來有去，混進了妖怪洞裏。"}],"28":[{"q":"盤絲洞裏的妖怪是什麼精？","o":["蜘蛛精","蜈蚣精","老鼠精"],"a":0,"tip":"七個蜘蛛精，肚臍裏吐絲。"},{"q":"蜘蛛精的師兄是誰？","o":["蜈蚣精","蠍子精","金魚精"],"a":0,"tip":"黃花觀的蜈蚣精，人稱多目怪。"},{"q":"誰幫孫悟空除掉了蜈蚣精？","o":["毗藍婆菩薩","觀音菩薩","太上老君"],"a":0,"tip":"毗藍婆用繡花針破了他的金光。"},{"q":"盤絲洞裏有幾個蜘蛛精？","o":["七個","三個","九個"],"a":0,"tip":"七個蜘蛛精，肚子裏吐出絲線把人網住。"},{"q":"蜘蛛精的絲是從哪裏吐出來的？","o":["肚臍","嘴巴","手指"],"a":0,"tip":"她們一動念頭，肚臍就吐出絲線。"}],"29":[{"q":"獅駝洞的三個妖怪分別是什麼？","o":["青獅、白象、大鵬","虎、鹿、羊","牛、馬、羊"],"a":0,"tip":"三個魔頭結拜成兄弟。"},{"q":"大鵬鳥和如來佛是什麼關係？","o":["如來是他的外甥","如來是他的師父","沒有關係"],"a":0,"tip":"大鵬是如來的舅舅，所以格外難對付。"},{"q":"最後誰收服了獅駝洞的三個妖怪？","o":["如來佛","觀音菩薩","二郎神"],"a":0,"tip":"如來親自出面，三個妖怪才被收服。"},{"q":"獅駝洞三個妖怪是什麼關係？","o":["結拜兄弟","父子","師徒"],"a":0,"tip":"青獅、白象、大鵬三個魔頭結拜成兄弟。"},{"q":"大鵬鳥有個能裝人的寶貝，叫什麼？","o":["陰陽二氣瓶","紫金紅葫蘆","金鐃"],"a":0,"tip":"陰陽二氣瓶能把人裝進去，悟空差點吃虧。"}],"30":[{"q":"比丘國國王要用什麼做藥引？","o":["小孩的心肝","一百隻雞","一株仙草"],"a":0,"tip":"國王聽信妖言，要用小孩子做藥。"},{"q":"國丈是什麼妖怪？","o":["白鹿精","白象精","狐狸精"],"a":0,"tip":"他是壽星的坐騎白鹿。"},{"q":"誰把白鹿精收走了？","o":["壽星","太上老君","玉帝"],"a":0,"tip":"壽星趕來，把白鹿帶回身邊。"},{"q":"國丈告訴國王，小孩的心肝能做什麼？","o":["當藥引延年益壽","當點心","做燈油"],"a":0,"tip":"國王聽信妖言，以為小孩的心肝能做藥。"},{"q":"那些小孩最後怎麼樣了？","o":["被悟空救了","被國王帶走","不見了"],"a":0,"tip":"悟空把孩子們藏好，一個都沒有傷害。"}],"31":[{"q":"無底洞裏的妖怪是什麼精？","o":["金鼻白毛老鼠精","蜘蛛精","玉兔精"],"a":0,"tip":"她自稱\"地湧夫人\"，住在無底洞。"},{"q":"她把唐僧抓到洞裏想做什麼？","o":["和他成親","喫他的肉","換他的袈裟"],"a":0,"tip":"她想和唐僧成親，好修成正果。"},{"q":"妖怪的義父是誰？","o":["託塔李天王","太上老君","龍王"],"a":0,"tip":"洞裏供着李天王的牌位，這才查出來歷。"},{"q":"老鼠精自稱什麼夫人？","o":["地湧夫人","鐵扇公主","白骨夫人"],"a":0,"tip":"她自稱地湧夫人，住在無底洞裏。"},{"q":"孫悟空在洞裏看到誰的牌位，查出妖怪來歷？","o":["託塔李天王","觀音菩薩","如來佛"],"a":0,"tip":"洞裏供著李天王的牌位，原來她是他的義女。"}],"32":[{"q":"九頭怪最大的特點是什麼？","o":["有九個頭","會隱身","會噴火"],"a":0,"tip":"九個頭一起伸出來，非常嚇人。"},{"q":"孫悟空對付九頭怪時遇到了什麼困難？","o":["砍了一個頭又長一個","妖怪跑得太快","兵器被收走了"],"a":0,"tip":"九頭怪的頭砍掉還會長出來。"},{"q":"最後九頭怪是被誰收服或打死的？","o":["二郎神","觀音菩薩","如來佛"],"a":0,"tip":"請二郎神幫忙，才把九頭怪制住。"},{"q":"九頭怪一共有幾個頭？","o":["九個","三個","十二個"],"a":0,"tip":"九個頭一起伸出來，非常嚇人。"},{"q":"孫悟空對付九頭怪時，得到了誰的幫忙？","o":["二郎神","太上老君","壽星"],"a":0,"tip":"二郎神帶著梅山兄弟來幫忙，才把九頭怪制住。"}],"33":[{"q":"玄英洞裏的妖怪是什麼精？","o":["犀牛精","獅子精","老虎精"],"a":0,"tip":"闢寒、闢暑、闢塵三個犀牛大王。"},{"q":"這三個妖怪每年要向百姓要什麼？","o":["香油","糧食","布匹"],"a":0,"tip":"他們假裝佛祖，騙百姓送酥合香油。"},{"q":"最後誰幫孫悟空除掉了犀牛精？","o":["四木禽星","哪吒","龍王"],"a":0,"tip":"四木禽星是犀牛精的剋星。"},{"q":"玄英洞三個犀牛大王叫什麼？","o":["闢寒、闢暑、闢塵","青獅、白象、大鵬","虎力、鹿力、羊力"],"a":0,"tip":"三個犀牛大王的名字都有一個闢字。"},{"q":"犀牛精向百姓要香油，用什麼藉口？","o":["假裝是佛祖要","說要修寺","說要治病"],"a":0,"tip":"他們假裝佛祖，叫百姓送酥合香油來。"}],"34":[{"q":"玉兔精變成了誰的模樣？","o":["天竺國公主","鐵扇公主","女兒國國王"],"a":0,"tip":"真公主被藏在寺裏，假公主佔了皇宮。"},{"q":"玉兔精爲什麼要抓唐僧？","o":["想招他做駙馬","想喫他的肉","想搶他的經書"],"a":0,"tip":"她想借唐僧的元陽成仙。"},{"q":"玉兔精最後被誰收回月宮？","o":["太陰星君","觀音菩薩","太上老君"],"a":0,"tip":"太陰星君帶着嫦娥來收玉兔。"},{"q":"玉兔精用什麼辦法選中唐僧做駙馬？","o":["拋繡球","下棋","寫詩"],"a":0,"tip":"公主拋繡球，繡球正好落在唐僧頭上。"},{"q":"真的天竺國公主被藏在哪裏？","o":["寺廟裏","皇宮裏","山洞裏"],"a":0,"tip":"真公主被藏在寺裏，假公主佔了皇宮。"}],"35":[{"q":"唐僧師徒終於來到了哪裏？","o":["靈山雷音寺","花果山","長安"],"a":0,"tip":"靈山是如來佛講經的地方。"},{"q":"佛祖身邊的人向唐僧要什麼，才肯給經？","o":["紫金鉢盂","袈裟","白馬"],"a":0,"tip":"唐僧把化齋用的鉢盂交了出去。"},{"q":"第一次取到的經書是什麼樣的？","o":["一個字也沒有的白紙","寫滿字的真經","一堆樹葉"],"a":0,"tip":"無字經不算真經，師徒只好再回去換。"},{"q":"唐僧見到如來佛時，做了什麼？","o":["恭敬地行禮","轉頭就走","向他要經書"],"a":0,"tip":"唐僧誠心拜見佛祖，說明來意。"},{"q":"唐僧拿到無字經後，怎麼做？","o":["回去換真經","直接帶走","燒掉了"],"a":0,"tip":"無字經不算真經，師徒又回去換。"}],"36":[{"q":"師徒四人一共取回多少卷經書？","o":["五千零四十八卷","一百卷","八十一卷"],"a":0,"tip":"五千零四十八卷，正好對應\"一藏\"之數。"},{"q":"取經成功後，孫悟空被封爲什麼？","o":["鬥戰勝佛","齊天大聖","美猴王"],"a":0,"tip":"唐僧封旃檀功德佛，孫悟空封鬥戰勝佛。"},{"q":"師徒一路共經歷了多少難？","o":["八十一難","三十六難","一百難"],"a":0,"tip":"九九八十一難，少一難都要補上。"},{"q":"取經成功後，唐僧被封為什麼佛？","o":["旃檀功德佛","鬥戰勝佛","如來佛"],"a":0,"tip":"唐僧封旃檀功德佛，悟空封鬥戰勝佛。"},{"q":"取經成功後，豬八戒被封為什麼？","o":["淨壇使者","金身羅漢","鬥戰勝佛"],"a":0,"tip":"八戒封淨壇使者，沙僧封金身羅漢。"}]},"SLOTS":[{"id":"head","name":"頭冠"},{"id":"weapon","name":"武器"},{"id":"body","name":"護甲"},{"id":"mount","name":"坐騎"},{"id":"feet","name":"足履"},{"id":"relic","name":"法寶"}],"EQUIPMENT":[{"chapterId":1,"slot":"head","name":"花果山桃葉冠"},{"chapterId":2,"slot":"weapon","name":"如意金箍棒"},{"chapterId":3,"slot":"body","name":"蟠桃園錦緞袍"},{"chapterId":4,"slot":"mount","name":"筋斗雲"},{"chapterId":5,"slot":"feet","name":"五行山石履"},{"chapterId":6,"slot":"relic","name":"緊箍兒"},{"chapterId":7,"slot":"head","name":"天蓬銀盔"},{"chapterId":8,"slot":"weapon","name":"人蔘果神枝"},{"chapterId":9,"slot":"body","name":"白骨嶺披風"},{"chapterId":10,"slot":"mount","name":"波月洞白馬"},{"chapterId":11,"slot":"feet","name":"奎木狼戰靴"},{"chapterId":12,"slot":"relic","name":"紫金紅葫蘆"},{"chapterId":13,"slot":"head","name":"蓮花紫金冠"},{"chapterId":14,"slot":"weapon","name":"烏雞國玉圭"},{"chapterId":15,"slot":"body","name":"八戒舊袈裟"},{"chapterId":16,"slot":"mount","name":"火雲戰車"},{"chapterId":17,"slot":"feet","name":"善財童子履"},{"chapterId":18,"slot":"relic","name":"虎鹿羊令牌"},{"chapterId":19,"slot":"head","name":"通天河冰晶冠"},{"chapterId":20,"slot":"weapon","name":"太上金剛琢"},{"chapterId":21,"slot":"body","name":"女兒國彩袍"},{"chapterId":22,"slot":"mount","name":"六耳獼猴影"},{"chapterId":23,"slot":"feet","name":"芭蕉雲履"},{"chapterId":24,"slot":"relic","name":"牛魔王鐵扇"},{"chapterId":25,"slot":"head","name":"碧波龍鱗冠"},{"chapterId":26,"slot":"weapon","name":"黃眉金鐃"},{"chapterId":27,"slot":"body","name":"紫金鈴甲"},{"chapterId":28,"slot":"feet","name":"盤絲軟履"},{"chapterId":29,"slot":"mount","name":"獅駝白象"},{"chapterId":30,"slot":"relic","name":"南極白鹿角"},{"chapterId":31,"slot":"head","name":"無底洞珠冠"},{"chapterId":32,"slot":"weapon","name":"九頭怪羽扇"},{"chapterId":33,"slot":"body","name":"玄英犀角甲"},{"chapterId":34,"slot":"mount","name":"月宮玉兔"},{"chapterId":35,"slot":"feet","name":"靈山蓮臺履"},{"chapterId":36,"slot":"relic","name":"真經寶塔"}]};</script>
+<script>/**
+ * 成長規則（純函數，前端與雲函數共用）
+ * state = { stars: { [chapterId]: 0-3 }, bestAt: { [chapterId]: timestamp } }
+ * 星數 = 答對題數；只記錄歷史最好成績。
+ */
+
+var STARS_PER_CHAPTER = 3;
+
+// 稱號：按"已通關章數"晉級，1 卷 = 6 章
+var TITLES = [
+  { min: 0,  name: '花果山小猴', desc: '剛翻開第一頁' },
+  { min: 6,  name: '美猴王',     desc: '讀完卷一·大聖出世' },
+  { min: 12, name: '齊天大聖',   desc: '讀完卷二·踏上取經路' },
+  { min: 18, name: '取經行者',   desc: '讀完卷三·妖魔攔路' },
+  { min: 24, name: '火眼金睛',   desc: '讀完卷四·磨難重重' },
+  { min: 30, name: '定海神針',   desc: '讀完卷五·西行險境' },
+  { min: 36, name: '鬥戰勝佛',   desc: '全書通關，取得真經' }
+];
+
+function starsOf(state, chapterId) {
+  var s = state && state.stars ? state.stars[chapterId] : 0;
+  return typeof s === 'number' ? s : 0;
+}
+
+function isCleared(state, chapterId) {
+  return starsOf(state, chapterId) >= 1;
+}
+
+function totalStars(state) {
+  var n = 0;
+  var stars = (state && state.stars) || {};
+  for (var k in stars) { n += stars[k] || 0; }
+  return n;
+}
+
+function clearedCount(state) {
+  var n = 0;
+  var stars = (state && state.stars) || {};
+  for (var k in stars) { if ((stars[k] || 0) >= 1) n++; }
+  return n;
+}
+
+// 前一關拿到 1 星即可解鎖下一關（避免卡在某一關挫敗）
+function isUnlocked(state, chapterId) {
+  if (chapterId <= 1) return true;
+  return isCleared(state, chapterId - 1);
+}
+
+function titleOf(state) {
+  var c = clearedCount(state);
+  var t = TITLES[0];
+  for (var i = 0; i < TITLES.length; i++) {
+    if (c >= TITLES[i].min) t = TITLES[i];
+  }
+  return t;
+}
+
+function nextTitleOf(state) {
+  var c = clearedCount(state);
+  for (var i = 0; i < TITLES.length; i++) {
+    if (c < TITLES[i].min) return TITLES[i];
+  }
+  return null;
+}
+
+function volumeStats(state, chapters, volId) {
+  var list = chapters.filter(function (c) { return c.vol === volId; });
+  var cleared = 0, stars = 0;
+  list.forEach(function (c) {
+    var s = starsOf(state, c.id);
+    if (s >= 1) cleared++;
+    stars += s;
+  });
+  return { total: list.length, cleared: cleared, stars: stars, maxStars: list.length * STARS_PER_CHAPTER };
+}
+
+// 把「答對題數」換算成星數（每關 5 題、最多 3 星）。
+// 規則：5 對=3 星；3-4 對=2 星；1-2 對=1 星（可過關）；0 對=0 星。
+// 設計成「答對 1 題就能過關」，避免三年級孩子卡關挫敗。
+function correctToStars(correctCount) {
+  if (correctCount >= 5) return 3;
+  if (correctCount >= 3) return 2;
+  if (correctCount >= 1) return 1;
+  return 0;
+}
+
+// 交卷結算：返回本次星數、是否刷新最好成績、是否解鎖新卡
+function settle(state, chapterId, correctCount) {
+  var prev = starsOf(state, chapterId);
+  var stars = correctToStars(correctCount);
+  var isNewBest = stars > prev;
+  if (!state.stars) state.stars = {};
+  if (!state.bestAt) state.bestAt = {};
+  if (isNewBest) { state.stars[chapterId] = stars; state.bestAt[chapterId] = Date.now(); }
+  return { stars: stars, prevBest: prev, isNewBest: isNewBest, cardNew: prev === 0 && stars >= 1 };
+}
+
+var __api = {
+  STARS_PER_CHAPTER: STARS_PER_CHAPTER,
+  correctToStars: correctToStars,
+  TITLES: TITLES,
+  starsOf: starsOf,
+  isCleared: isCleared,
+  isUnlocked: isUnlocked,
+  totalStars: totalStars,
+  clearedCount: clearedCount,
+  titleOf: titleOf,
+  nextTitleOf: nextTitleOf,
+  volumeStats: volumeStats,
+  settle: settle
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = __api;
+if (typeof window !== 'undefined') window.Growth = __api;
+</script>
+<script>var VOICE_META = {"yunxi": "雲希 · 活潑陽光", "yunjian": "雲健 · 熱情有力", "yunyang": "雲揚 · 穩重清晰", "yunxia": "雲夏 · 可愛童趣"};
+var VOICE_FILES = {"嘿嘿，答對啦！俺老孫果然沒看錯！": {"yunxi": "yunxi_w01.mp3", "yunjian": "yunjian_w01.mp3", "yunyang": "yunyang_w01.mp3", "yunxia": "yunxia_w01.mp3"}, "好！火眼金睛，一眼看穿！": {"yunxi": "yunxi_w02.mp3", "yunjian": "yunjian_w02.mp3", "yunyang": "yunyang_w02.mp3", "yunxia": "yunxia_w02.mp3"}, "不錯不錯，有俺老孫的風範！": {"yunxi": "yunxi_w03.mp3", "yunjian": "yunjian_w03.mp3", "yunyang": "yunyang_w03.mp3", "yunxia": "yunxia_w03.mp3"}, "漂亮！再加一星，痛快！": {"yunxi": "yunxi_w04.mp3", "yunjian": "yunjian_w04.mp3", "yunyang": "yunyang_w04.mp3", "yunxia": "yunxia_w04.mp3"}, "哈哈，這題難不倒俺老孫！": {"yunxi": "yunxi_w05.mp3", "yunjian": "yunjian_w05.mp3", "yunyang": "yunyang_w05.mp3", "yunxia": "yunxia_w05.mp3"}, "唔…這題俺再尋思尋思！": {"yunxi": "yunxi_w06.mp3", "yunjian": "yunjian_w06.mp3", "yunyang": "yunyang_w06.mp3", "yunxia": "yunxia_w06.mp3"}, "莫急，回書裏再找找！": {"yunxi": "yunxi_w07.mp3", "yunjian": "yunjian_w07.mp3", "yunyang": "yunyang_w07.mp3", "yunxia": "yunxia_w07.mp3"}, "妖怪，下次俺定收拾你！": {"yunxi": "yunxi_w08.mp3", "yunjian": "yunjian_w08.mp3", "yunyang": "yunyang_w08.mp3", "yunxia": "yunxia_w08.mp3"}, "哎呀，差點兒就對了！": {"yunxi": "yunxi_w09.mp3", "yunjian": "yunjian_w09.mp3", "yunyang": "yunyang_w09.mp3", "yunxia": "yunxia_w09.mp3"}, "俺老孫，通關也！哈哈哈哈！": {"yunxi": "yunxi_w10.mp3", "yunjian": "yunjian_w10.mp3", "yunyang": "yunyang_w10.mp3", "yunxia": "yunxia_w10.mp3"}, "好法寶，收進囊中！": {"yunxi": "yunxi_w11.mp3", "yunjian": "yunjian_w11.mp3", "yunyang": "yunyang_w11.mp3", "yunxia": "yunxia_w11.mp3"}, "取經路上，又進一步！": {"yunxi": "yunxi_w12.mp3", "yunjian": "yunjian_w12.mp3", "yunyang": "yunyang_w12.mp3", "yunxia": "yunxia_w12.mp3"}, "痛快！再來一關！": {"yunxi": "yunxi_w13.mp3", "yunjian": "yunjian_w13.mp3", "yunyang": "yunyang_w13.mp3", "yunxia": "yunxia_w13.mp3"}, "孩兒們，多讀書，你們也能成為齊天大聖！": {"yunxi": "yunxi_w14.mp3", "yunjian": "yunjian_w14.mp3", "yunyang": "yunyang_w14.mp3", "yunxia": "yunxia_w14.mp3"}, "讀書就像取經，讀得越多，本領越大！": {"yunxi": "yunxi_w15.mp3", "yunjian": "yunjian_w15.mp3", "yunyang": "yunyang_w15.mp3", "yunxia": "yunxia_w15.mp3"}, "書裏藏著筋斗雲，讀多了自然飛得高！": {"yunxi": "yunxi_w16.mp3", "yunjian": "yunjian_w16.mp3", "yunyang": "yunyang_w16.mp3", "yunxia": "yunxia_w16.mp3"}, "好好讀書，說不定下一個大聖就是你！": {"yunxi": "yunxi_w17.mp3", "yunjian": "yunjian_w17.mp3", "yunyang": "yunyang_w17.mp3", "yunxia": "yunxia_w17.mp3"}, "一日不讀書，俺老孫都覺得少了點滋味！": {"yunxi": "yunxi_w18.mp3", "yunjian": "yunjian_w18.mp3", "yunyang": "yunyang_w18.mp3", "yunxia": "yunxia_w18.mp3"}, "俺老孫來也！": {"yunxi": "yunxi_w19.mp3", "yunjian": "yunjian_w19.mp3", "yunyang": "yunyang_w19.mp3", "yunxia": "yunxia_w19.mp3"}, "孩兒們，開工咯！": {"yunxi": "yunxi_w20.mp3", "yunjian": "yunjian_w20.mp3", "yunyang": "yunyang_w20.mp3", "yunxia": "yunxia_w20.mp3"}, "師父，徒兒這就來！": {"yunxi": "yunxi_w21.mp3", "yunjian": "yunjian_w21.mp3", "yunyang": "yunyang_w21.mp3", "yunxia": "yunxia_w21.mp3"}, "哈哈哈，看俺的！": {"yunxi": "yunxi_w22.mp3", "yunjian": "yunjian_w22.mp3", "yunyang": "yunyang_w22.mp3", "yunxia": "yunxia_w22.mp3"}};
+var VOICE_DEFAULT = "yunxi";</script>
+<script>
+(function(){
+  var G = window.Growth;
+  var DATA = window.DATA;
+  var VOLUMES = DATA.VOLUMES, CHAPTERS = DATA.CHAPTERS, QUESTIONS = DATA.QUESTIONS;
+  var SLOTS = DATA.SLOTS, EQUIPMENT = DATA.EQUIPMENT;
+  var KEY = 'xiyouji_reading_v1';
+  var state = load();
+  var session = null, lastResult = null, tab = 'map';
+  var main = document.getElementById('main');
+
+  /* 音效：Web Audio 實時合成，零音頻文件、零下載、不佔小程序包體 */
+  var actx = null, sfxOn = true;
+  function sfx(kind){
+    if (!sfxOn) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var t0 = actx.currentTime;
+      var notes = kind === 'right' ? [660, 880]
+                : kind === 'wrong' ? [240, 190]
+                : kind === 'win'   ? [523, 659, 784, 1047]
+                : [520];
+      notes.forEach(function(f, i){
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = (kind === 'wrong') ? 'triangle' : 'sine';
+        o.frequency.value = f;
+        var s = t0 + i * 0.09;
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(0.13, s + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, s + 0.24);
+        o.connect(g); g.connect(actx.destination);
+        o.start(s); o.stop(s + 0.25);
+      });
+    } catch(e){}
+  }
+
+  /* 背景音樂：Web Audio 實時合成的輕柔中國風五聲音階（宮商角徵羽），
+     主音 + 低八度鋪底，音量很低只營造氣氛；零音頻文件、不聯網。
+     與音效共用 sfxOn 開關：開則播放、關則停止。 */
+  var BGM_MELODY = [523.25, 587.33, 659.25, 587.33, 523.25, 440.00, 392.00, 440.00,
+                    523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 440.00, 392.00];
+  var bgmTimer = null, bgmIndex = 0;
+  function bgmNote(){
+    if (!sfxOn || !actx) return;
+    var t = actx.currentTime;
+    var f = BGM_MELODY[bgmIndex % BGM_MELODY.length]; bgmIndex++;
+    [[f, 0.028, 'triangle'], [f/2, 0.012, 'sine']].forEach(function(p){
+      try{
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = p[2]; o.frequency.value = p[0];
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(p[1], t + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        o.connect(g); g.connect(actx.destination);
+        o.start(t); o.stop(t + 0.55);
+      }catch(e){}
+    });
+  }
+  function startBgm(){
+    if (bgmTimer || !sfxOn) return;
+    try{
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      bgmNote();
+      bgmTimer = setInterval(bgmNote, 560);
+    }catch(e){}
+  }
+  function stopBgm(){
+    if (bgmTimer){ clearInterval(bgmTimer); bgmTimer = null; }
+  }
+
+  document.getElementById('sfxBtn').addEventListener('click', function(){
+    sfxOn = !sfxOn;
+    this.textContent = sfxOn ? '音效 開' : '音效 關';
+    this.classList.toggle('off', !sfxOn);
+    if (sfxOn) { sfx('tap'); startBgm(); }
+    else { stopBgm(); if (window.speechSynthesis) window.speechSynthesis.cancel(); }
+  });
+
+  function load(){
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) { var s = JSON.parse(raw); if (!s.stars) s.stars = {}; if (!s.answers) s.answers = {}; s.name=s.name||''; s.className=s.className||''; return s; }
+    } catch(e){}
+    return { stars: {}, answers: {}, name:'', className:'' };
+  }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+
+  /* 導出進度：存成一個小 JSON 文件，學生交給老師 */
+  function exportProgress(){
+    var payload = {
+      type:'xiyouji-progress', app:'西遊記·取經闖關',
+      school:'基督教香港信義會宏信書院',
+      className: state.className||'', name: state.name||'未命名',
+      cleared: G.clearedCount(state), stars: G.totalStars(state),
+      starsDetail: state.stars, answers: state.answers||{},
+      exportedAt: new Date().toISOString()
+    };
+    try{
+      var blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = '西遊記進度_' + (state.name||'學生') + '.json';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      alert('已導出「' + (state.name||'學生') + '」的進度文件，交給老師即可。');
+    }catch(e){ alert('這個瀏覽器不支援導出，請改用電腦版。'); }
+  }
+  document.getElementById('exportBtn').addEventListener('click', exportProgress);
+
+  /* 孫悟空說話：低沉有力的猴王男聲
+     說明：不能復刻電視劇演員的真人聲音（聲音權），這裏用合規的原創猴王配音。
+     瀏覽器語音用的是系統自帶音色；這裡優先挑男聲，並把音調壓低做出渾厚氣勢。 */
+  var WUKONG_LINES = {
+    praise: ['嘿嘿，答對啦！俺老孫果然沒看錯！', '好！火眼金睛，一眼看穿！', '不錯不錯，有俺老孫的風範！', '漂亮！再加一星，痛快！', '哈哈，這題難不倒俺老孫！'],
+    encourage: ['唔…這題俺再尋思尋思！', '莫急，回書裏再找找！', '妖怪，下次俺定收拾你！', '哎呀，差點兒就對了！'],
+    win: ['俺老孫，通關也！哈哈哈哈！', '好法寶，收進囊中！', '取經路上，又進一步！', '痛快！再來一關！'],
+    read: ['孩兒們，多讀書，你們也能成為齊天大聖！', '讀書就像取經，讀得越多，本領越大！', '書裏藏著筋斗雲，讀多了自然飛得高！', '好好讀書，說不定下一個大聖就是你！', '一日不讀書，俺老孫都覺得少了點滋味！'],
+    hello: ['俺老孫來也！', '孩兒們，開工咯！', '師父，徒兒這就來！', '哈哈哈，看俺的！']
+  };
+  var wukongVoice = null;
+  var VOICE_PREF_KEY = 'xiyouji_voice_uri_v1';
+  /* 優先挑系統裏的年輕男聲：微軟雲希/雲健/雲揚、Kangkang、Daniel 等 */
+  var MALE_HINTS = /yunxi|yunjian|yunyang|kangkang|male|daniel|george|david|zhiwei|male\b/i;
+  var YOUNG_MALE = /yunxi|yunjian|yunyang|kangkang/i;
+  function pickVoice(){
+    if (!window.speechSynthesis) return;
+    var vs = window.speechSynthesis.getVoices() || [];
+    if (!vs.length) return;
+    var zh = vs.filter(function(v){ return /^zh/i.test(v.lang); });
+    var pool = zh.length ? zh : vs;
+    /* 若用戶親自選過聲音，優先用回它的 voiceURI */
+    var pref = null;
+    try{ pref = localStorage.getItem(VOICE_PREF_KEY); }catch(e){}
+    if (pref){
+      var saved = vs.filter(function(v){ return v.voiceURI === pref; })[0];
+      if (saved){ wukongVoice = saved; return; }
+    }
+    wukongVoice = pool.filter(function(v){ return YOUNG_MALE.test(v.name) && /^zh/i.test(v.lang); })[0]
+               || pool.filter(function(v){ return MALE_HINTS.test(v.name) && /^zh/i.test(v.lang); })[0]
+               || pool.filter(function(v){ return MALE_HINTS.test(v.name); })[0]
+               || pool.filter(function(v){ return /zh[-_]?CN/i.test(v.lang); })[0]
+               || pool[0] || null;
+  }
+  if (window.speechSynthesis){ pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; }
+
+  /* ---- 選擇聲音面板：列出本設備所有朗讀聲音，逐個試聽、選定後記住 ---- */
+  function voiceTag(v){
+    var t = '';
+    if (YOUNG_MALE.test(v.name)) t += '男';
+    else if (MALE_HINTS.test(v.name)) t += '男';
+    else if (/huihui|tingting|ting-ting|xiaoxiao|yaoyao|meijia|sinji|female|zira|samantha|victoria/i.test(v.name)) t += '女';
+    if (/^zh/i.test(v.lang||'')) t += '·中文';
+    return t;
+  }
+  /* ---- 悟空語音：真人男聲 mp3（4 個男聲可切換），不再依賴設備自帶聲音 ---- */
+  var VOICE_KEY = 'xiyouji_voice_id_v1';
+  var curVoice = VOICE_DEFAULT;
+  try{ var _v = localStorage.getItem(VOICE_KEY); if (_v && VOICE_META[_v]) curVoice = _v; }catch(e){}
+  var audioPlayer = null;
+  function playVoice(text){
+    if (!sfxOn) return;
+    try{
+      var m = VOICE_FILES[text]; if (!m) return;
+      var f = m[curVoice] || m[VOICE_DEFAULT];
+      if (audioPlayer){ try{ audioPlayer.pause(); }catch(e){} }
+      audioPlayer = new Audio('img/voice/' + f);
+      audioPlayer.volume = 1;
+      audioPlayer.play().catch(function(){});
+    }catch(e){}
+  }
+  function openVoicePicker(){
+    var ids = Object.keys(VOICE_META);
+    var box = document.createElement('div');
+    box.className = 'vp-mask'; box.id = 'vpMask';
+    var rows = ids.map(function(id){
+      var on = (id === curVoice) ? ' on' : '';
+      return '<div class="vp-row' + on + '" data-id="' + id + '">' +
+        '<div class="vp-name">' + VOICE_META[id] + '<span class="vp-lang">男聲</span></div>' +
+        '<button class="vp-try" data-try="' + id + '">試聽</button>' +
+        '<button class="vp-use" data-use="' + id + '">用這個</button></div>';
+    }).join('');
+    box.innerHTML = '<div class="vp-box">' +
+      '<div class="vp-hd"><span>選擇悟空聲音</span><button class="vp-x" id="vpClose">關閉</button></div>' +
+      '<div class="vp-tip">四個都是真人男聲，點「試聽」聽一聽，喜歡就點「用這個」。選好會記住，下次打開還是它。</div>' +
+      '<div class="vp-list">' + rows + '</div></div>';
+    document.body.appendChild(box);
+    function close(){ if (box.parentNode) box.parentNode.removeChild(box); }
+    document.getElementById('vpClose').onclick = close;
+    box.addEventListener('click', function(e){ if (e.target === box) close(); });
+    box.addEventListener('click', function(e){
+      var tryBtn = e.target.closest('[data-try]');
+      var useBtn = e.target.closest('[data-use]');
+      if (!tryBtn && !useBtn) return;
+      var id = tryBtn ? tryBtn.getAttribute('data-try') : useBtn.getAttribute('data-use');
+      var demo = '孩兒們，多讀書，你們也能成為齊天大聖！';
+      var m = VOICE_FILES[demo]; if (!m) return;
+      try{
+        if (audioPlayer){ try{ audioPlayer.pause(); }catch(e){} }
+        audioPlayer = new Audio('img/voice/' + (m[id] || m[VOICE_DEFAULT]));
+        audioPlayer.volume = 1; audioPlayer.play().catch(function(){});
+      }catch(err){}
+      if (useBtn){
+        curVoice = id;
+        try{ localStorage.setItem(VOICE_KEY, id); }catch(err){}
+        box.querySelectorAll('.vp-row').forEach(function(r){ r.classList.remove('on'); });
+        useBtn.closest('.vp-row').classList.add('on');
+      }
+    });
+  }
+  function speak(text){ playVoice(text); }
+  function sayRand(kind){
+    var arr = WUKONG_LINES[kind] || WUKONG_LINES.hello;
+    speak(arr[Math.floor(Math.random()*arr.length)]);
+  }
+
+  function starText(n){ return '★★★☆☆☆'.slice(3-n, 6-n); }
+
+  /* 登入系統（密碼為防誤入，非真正安全） */
+  var TEACHER_PASSWORD = '1234';   // ← 老師可自行修改
+  var SESSION_KEY = 'xiyouji_session_v1';
+  function showLogin(){
+    document.getElementById('loginOverlay').classList.remove('hide');
+    document.getElementById('mainApp').style.display='none';
+    document.getElementById('loginErr').textContent='';
+  }
+  function enterApp(mode){
+    document.getElementById('loginOverlay').classList.add('hide');
+    document.getElementById('mainApp').style.display='flex';
+    try{ sessionStorage.setItem(SESSION_KEY, mode); }catch(e){}
+    if (sfxOn) startBgm();
+    document.getElementById('navTeacher').style.display = (mode==='teacher') ? '' : 'none';
+    if(mode==='teacher'){ setTab('teacher'); renderTeacher(); }
+    else { refreshHeader(); renderMap(); }
+  }
+  document.getElementById('tabStudent').onclick=function(){
+    this.classList.add('on'); document.getElementById('tabTeacher').classList.remove('on');
+    document.getElementById('studentForm').style.display='block';
+    document.getElementById('teacherForm').style.display='none';
+    document.getElementById('loginErr').textContent='';
+  };
+  document.getElementById('tabTeacher').onclick=function(){
+    this.classList.add('on'); document.getElementById('tabStudent').classList.remove('on');
+    document.getElementById('studentForm').style.display='none';
+    document.getElementById('teacherForm').style.display='block';
+    document.getElementById('loginErr').textContent='';
+  };
+  function doStudentLogin(){
+    var cls=document.getElementById('loginClass').value.trim();
+    var name=document.getElementById('loginName').value.trim();
+    if(!cls){ document.getElementById('loginErr').textContent='請輸入班級'; return; }
+    if(!name){ document.getElementById('loginErr').textContent='請輸入姓名'; return; }
+    state.className=cls; state.name=name; save(); enterApp('student');
+  }
+  document.getElementById('studentGo').onclick=doStudentLogin;
+  document.getElementById('loginName').addEventListener('keydown',function(e){if(e.key==='Enter')doStudentLogin();});
+  document.getElementById('loginClass').addEventListener('keydown',function(e){if(e.key==='Enter')document.getElementById('loginName').focus();});
+  function doTeacherLogin(){
+    var pwd=document.getElementById('loginPwd').value;
+    if(pwd===TEACHER_PASSWORD){ document.getElementById('loginPwd').value=''; enterApp('teacher'); }
+    else document.getElementById('loginErr').textContent='密碼不正確，請重試';
+  }
+  document.getElementById('teacherGo').onclick=doTeacherLogin;
+  document.getElementById('loginPwd').addEventListener('keydown',function(e){if(e.key==='Enter')doTeacherLogin();});
+
+  function refreshHeader(){
+    var c = G.clearedCount(state), t = G.totalStars(state);
+    var title = G.titleOf(state), next = G.nextTitleOf(state);
+    document.getElementById('rankChip').textContent = title.name;
+    document.getElementById('statText').textContent = c + ' / 36 關 · ' + t + ' 星';
+    document.getElementById('barFill').style.width = (t / 108 * 100) + '%';
+    document.getElementById('nextTip').textContent = next
+      ? ('升到「' + next.name + '」還差 ' + (next.min - c) + ' 關')
+      : '全書通關';
+  }
+
+  /* ---------------- 關卡地圖 ---------------- */
+  function nodeHtml(c){
+    var unlocked = G.isUnlocked(state, c.id);
+    var s = G.starsOf(state, c.id);
+    var cls = 'node' + (unlocked ? '' : ' locked') + (s > 0 ? ' cleared' : '');
+    return '<button class="' + cls + '" data-id="' + c.id + '"' + (unlocked ? '' : ' disabled') + '>' +
+      '<span class="badge">' + c.id + '</span>' +
+      '<span class="nt">' + c.title + '</span>' +
+      '<span class="st">' + starText(s) + '</span>' +
+      '</button>';
+  }
+
+  function renderMap(){
+    main.dataset.view = 'map';
+    var html = '';
+    for (var i = 0; i < VOLUMES.length; i++){
+      var v = VOLUMES[i];
+      var st = G.volumeStats(state, CHAPTERS, v.id);
+      var list = CHAPTERS.filter(function(c){ return c.vol === v.id; });
+      html += '<section class="vol">' +
+        '<div class="vol-hd"><span class="vol-name">' + v.name + '</span>' +
+        '<span class="vol-sub">' + v.range + '</span>' +
+        '<span class="vol-prog">' + st.cleared + '/' + st.total + ' 關</span></div>' +
+        '<div class="nodes">' + list.map(nodeHtml).join('') + '</div></section>';
+    }
+    main.innerHTML = html;
+  }
+
+  /* ---------------- 答題 ---------------- */
+  /* 選項隨機打亂：題庫保持 a:0 方便校對，顯示時才隨機 */
+  function shuffled(n){
+    var a = []; for (var i = 0; i < n; i++) a.push(i);
+    for (var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function startQuiz(id){
+    var qs = QUESTIONS[id] || [];
+    session = { id: id, i: 0, correct: 0, picked: null, orders: qs.map(function(){ return shuffled(3); }) };
+    renderQuiz();
+  }
+
+  function renderQuiz(){
+    main.dataset.view = 'quiz';
+    var c = CHAPTERS.filter(function(x){ return x.id === session.id; })[0];
+    var qs = QUESTIONS[session.id] || [];
+    var q = qs[session.i];
+    var idx = session.i;
+    var order = session.orders[session.i];
+
+    main.innerHTML =
+      '<div class="quiz-top">' +
+        '<button class="back" data-act="quit">退出</button>' +
+        '<div class="pbar"><i style="width:' + ((idx) / qs.length * 100) + '%"></i></div>' +
+        '<span class="pnum">' + (idx + 1) + ' / ' + qs.length + '</span>' +
+      '</div>' +
+      '<div class="scene">' +
+        '<img src="img/ch' + (c.id < 10 ? '0' : '') + c.id + '.webp" alt="" ' +
+          'onerror="this.style.display=\'none\'">' +
+        '<div class="scene-cap">第 ' + c.id + ' 關 · ' + c.title + '　（原書 p' + c.page + ' 起）</div>' +
+      '</div>' +
+      '<div class="q-card">' +
+        '<div class="q-meta">讀完這一章，再來答 ' + qs.length + ' 道題</div>' +
+        '<h2 class="q-text">' + q.q + '</h2>' +
+        '<div class="opts">' + order.map(function(origIdx, pos){
+            return '<button class="opt" data-opt="' + pos + '"><b>' + 'ABC'[pos] + '</b>' + q.o[origIdx] + '</button>';
+          }).join('') + '</div>' +
+        '<div class="fb" id="fb"></div>' +
+      '</div>';
+  }
+
+  function pick(i){
+    if (session.picked !== null) return;
+    session.picked = i;
+    var qs = QUESTIONS[session.id];
+    var q = qs[session.i];
+    var order = session.orders[session.i];
+    var pickedOrig = order[i];              // 玩家點的顯示位置 -> 原題選項下標
+    var correctPos = order.indexOf(q.a);    // 正確答案顯示在哪個位置
+    var ok = pickedOrig === q.a;
+    /* 記錄本題作答：answers[關卡_題號] = [作答次數, 答對次數]，供老師易錯題分析 */
+    var akey = session.id + '_' + session.i;
+    if (!state.answers) state.answers = {};
+    if (!state.answers[akey]) state.answers[akey] = [0, 0];
+    state.answers[akey][0]++;
+    if (ok) state.answers[akey][1]++;
+    if (ok) { session.correct++; sfx('right'); sayRand('praise'); }
+    else { sfx('wrong'); sayRand('encourage'); var qc = main.querySelector('.q-card'); if (qc) qc.classList.add('shake'); }
+
+    var opts = main.querySelectorAll('.opt');
+    for (var k = 0; k < opts.length; k++){
+      var b = opts[k];
+      if (k === correctPos) b.classList.add('right');
+      else if (k === i) b.classList.add('wrong');
+      else b.classList.add('dim');
+    }
+
+    var fb = document.getElementById('fb');
+    fb.innerHTML =
+      '<div class="fb-in ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? '答對了，加 1 星！' : '不對哦，正確答案是 ' + 'ABC'[correctPos] + '') + '</b>' + q.tip + '</div>' +
+      '<button class="btn" data-act="next">' + (session.i === qs.length - 1 ? '看成績' : '下一題') + '</button>';
+  }
+
+  function next(){
+    var qs = QUESTIONS[session.id];
+    session.picked = null;
+    if (session.i < qs.length - 1){ session.i++; renderQuiz(); }
+    else finishQuiz();
+  }
+
+  function finishQuiz(){
+    var c = CHAPTERS.filter(function(x){ return x.id === session.id; })[0];
+    var r = G.settle(state, session.id, session.correct);
+    save();
+    if (r.stars > 0) { sfx('win'); sayRand('win'); }
+    lastResult = { chapter: c, res: r, correct: session.correct };
+    renderResult();
+    refreshHeader();
+  }
+
+  function renderResult(){
+    main.dataset.view = 'result';
+    var c = lastResult.chapter, r = lastResult.res;
+    var s = r.stars;
+    var title = G.titleOf(state), next = G.nextTitleOf(state);
+
+    main.innerHTML =
+      '<div class="result">' +
+        '<div class="bigstars">' + [0,1,2].map(function(i){
+            return '<span class="' + (i < s ? 'on' : '') + '" style="animation-delay:' + (i*0.15) + 's">★</span>';
+          }).join('') + '</div>' +
+        '<h2>' + (s === 3 ? '滿星通關！' : (s > 0 ? '過關啦！' : '再試一次吧')) + '</h2>' +
+        '<div class="sub">第 ' + c.id + ' 關 · ' + c.title + '　答對 ' + lastResult.correct + ' / ' + QUESTIONS[c.id].length + ' 題' +
+          (r.isNewBest && r.prevBest > 0 ? '（刷新最好成績）' : '') + '</div>' +
+        (G.starsOf(state, c.id) > 0
+          ? (function(){
+              var eq = EQUIPMENT.filter(function(e){ return e.chapterId === c.id; })[0];
+              var sl = SLOTS.filter(function(x){ return x.id === (eq && eq.slot); })[0];
+              return '<div class="cardbox"><div class="lb">' +
+                (r.cardNew ? '新裝備入庫 · 去「裝備」頁穿戴' : '本章裝備') +
+                '　' + (sl ? sl.name : '') + '</div>' +
+                '<div class="nm">' + (eq ? eq.name : c.card) + '</div></div>';
+            })() : '') +
+        '<div class="cardbox" style="background:#fbf7ef;border-color:#eee3cc"><div class="lb">當前稱號</div>' +
+          '<div class="nm">' + title.name + '</div>' +
+          '<div class="lb" style="margin-top:6px">' + (next ? '再通關 ' + (next.min - G.clearedCount(state)) + ' 關，晉升「' + next.name + '」' : '你已經取得真經') + '</div></div>' +
+        '<div class="row">' +
+          '<button class="btn ghost" data-act="retry">再做一次</button>' +
+          '<button class="btn" data-act="tomap">繼續闖關</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ---------------- 裝備 / 紙娃娃 ---------------- */
+  function dollSvg(){
+    return '<svg class="doll" viewBox="0 0 230 248" xmlns="http://www.w3.org/2000/svg">' +
+      '<g class="gear floaty" data-slot="mount">' +
+        '<ellipse cx="115" cy="222" rx="72" ry="15" fill="#cfe8f2"/>' +
+        '<ellipse cx="73" cy="213" rx="28" ry="12" fill="#e8f5fa"/>' +
+        '<ellipse cx="157" cy="213" rx="28" ry="12" fill="#e8f5fa"/>' +
+      '</g>' +
+      '<ellipse cx="115" cy="152" rx="42" ry="46" fill="#d9a05b"/>' +
+      '<ellipse cx="115" cy="158" rx="30" ry="34" fill="#f3c98b"/>' +
+      '<g class="gear" data-slot="body">' +
+        '<path d="M80 128 Q115 112 150 128 L146 174 Q115 190 84 174 Z" fill="#c0392b" opacity=".92"/>' +
+        '<circle cx="115" cy="150" r="8" fill="#f2c14e"/>' +
+      '</g>' +
+      '<circle cx="70" cy="150" r="14" fill="#d9a05b"/>' +
+      '<circle cx="160" cy="150" r="14" fill="#d9a05b"/>' +
+      '<ellipse cx="95" cy="205" rx="15" ry="9" fill="#a86b32"/>' +
+      '<ellipse cx="135" cy="205" rx="15" ry="9" fill="#a86b32"/>' +
+      '<g class="gear" data-slot="feet">' +
+        '<ellipse cx="95" cy="207" rx="17" ry="7" fill="#2e7d64"/>' +
+        '<ellipse cx="135" cy="207" rx="17" ry="7" fill="#2e7d64"/>' +
+      '</g>' +
+      '<g class="floaty">' +
+        '<circle cx="72" cy="82" r="13" fill="#d9a05b"/>' +
+        '<circle cx="158" cy="82" r="13" fill="#d9a05b"/>' +
+        '<circle cx="115" cy="82" r="40" fill="#d9a05b"/>' +
+        '<ellipse cx="115" cy="90" rx="31" ry="29" fill="#ffd9a8"/>' +
+        '<ellipse cx="102" cy="80" rx="6" ry="8" fill="#fff"/>' +
+        '<ellipse cx="128" cy="80" rx="6" ry="8" fill="#fff"/>' +
+        '<circle cx="103" cy="81" r="3" fill="#33281f"/>' +
+        '<circle cx="129" cy="81" r="3" fill="#33281f"/>' +
+        '<path d="M106 99 Q115 108 124 99" fill="none" stroke="#8b4a3a" stroke-width="2.5" stroke-linecap="round"/>' +
+        '<ellipse cx="92" cy="95" rx="5" ry="3" fill="#f2a0a0" opacity=".7"/>' +
+        '<ellipse cx="138" cy="95" rx="5" ry="3" fill="#f2a0a0" opacity=".7"/>' +
+        '<g class="gear" data-slot="head">' +
+          '<path d="M88 52 Q115 30 142 52 L138 62 Q115 46 92 62 Z" fill="#d99a2b" stroke="#a86b32" stroke-width="1.5"/>' +
+          '<circle cx="115" cy="41" r="5" fill="#c0392b"/>' +
+        '</g>' +
+      '</g>' +
+      '<g class="gear sway" data-slot="weapon">' +
+        '<rect x="163" y="84" width="9" height="108" rx="4" fill="#d99a2b"/>' +
+        '<rect x="161" y="82" width="13" height="7" rx="2" fill="#b8432f"/>' +
+        '<rect x="161" y="187" width="13" height="7" rx="2" fill="#b8432f"/>' +
+      '</g>' +
+      '<g class="gear" data-slot="relic">' +
+        '<circle cx="70" cy="152" r="13" fill="#e8a33d" stroke="#a86b32" stroke-width="2"/>' +
+        '<path d="M63 146 L77 158" stroke="#a86b32" stroke-width="2"/>' +
+      '</g>' +
+    '</svg>';
+  }
+
+  /* 3D 悟空立繪：0-1 件小石猴 / 2-4 件戰甲大聖 / 5-6 件鬥戰勝佛 */
+  function heroImg(got){
+    var stage = got <= 1 ? 0 : got <= 4 ? 1 : 2;
+    return 'img/hero/hero' + stage + '.webp';
+  }
+  function renderEquip(){
+    main.dataset.view = 'equip';
+    var owned = {};
+    EQUIPMENT.forEach(function(e){ if (G.starsOf(state, e.chapterId) >= 1) owned[e.slot] = true; });
+    var got = Object.keys(owned).length;
+    var stageName = got <= 1 ? '花果山小猴' : got <= 4 ? '齊天大聖' : '鬥戰勝佛';
+
+    main.innerHTML =
+      '<div class="equip-head"><div class="t">我的取經裝備</div>' +
+      '<div class="s">已穿戴 ' + got + ' / 6 個部位</div></div>' +
+      '<div class="hero-box" style="position:relative;background:radial-gradient(circle at 50% 30%,#2a3346,#121722 72%);border:1px solid #3a4356;border-radius:18px;display:flex;align-items:center;justify-content:center;height:280px;overflow:hidden">' +
+        '<img src="' + heroImg(got) + '" alt="孫悟空" style="height:100%;max-width:100%;object-fit:contain;animation:floaty 3s ease-in-out infinite">' +
+        '<span style="position:absolute;left:12px;top:12px;background:rgba(184,67,47,.94);color:#fff;padding:6px 12px;border-radius:9px;font-size:13px;font-weight:700">' + stageName + '</span>' +
+      '</div>' +
+      '<div style="text-align:center;margin:10px 0 0;display:flex;gap:8px;justify-content:center"><button class="back" id="wukongSay">聽悟空說一句</button><button class="back" id="voicePick">選聲音</button></div>' +
+      '<div class="slot-tabs">' + SLOTS.map(function(s, i){
+        return '<button class="slot-tab ' + (i === 0 ? 'on' : '') + '" data-slot="' + s.id + '">' + s.name + '</button>';
+      }).join('') + '</div>' +
+      '<div class="gear-list" id="gearList"></div>';
+
+    document.getElementById('wukongSay').onclick = function(){ sayRand('read'); };
+    document.getElementById('voicePick').onclick = openVoicePicker;
+    showGearList(SLOTS[0].id);
+  }
+
+  function showGearList(slotId){
+    var list = EQUIPMENT.filter(function(e){ return e.slot === slotId; });
+    document.getElementById('gearList').innerHTML = list.map(function(e){
+      var have = G.starsOf(state, e.chapterId) >= 1;
+      return '<div class="gear-item ' + (have ? 'have' : '') + '">' +
+        '<span class="dot">' + e.chapterId + '</span>' +
+        '<span class="gn">' + (have ? e.name : '第 ' + e.chapterId + ' 關解鎖') + '</span>' +
+        '<span class="gc">' + (have ? '已穿戴' : '未獲得') + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* ---------------- 卡冊 ---------------- */
+  function relicImg(id){ return 'img/relic/e' + (id < 10 ? '0' : '') + id + '.webp'; }
+  function renderCards(){
+    main.dataset.view = 'cards';
+    var got = CHAPTERS.filter(function(c){ return G.starsOf(state, c.id) >= 1; }).length;
+    var html = '<div class="sec-title">法寶圖鑑 <span>已收集 ' + got + ' / 36</span></div><div class="cards">';
+    CHAPTERS.forEach(function(c){
+      var on = G.starsOf(state, c.id) >= 1;
+      var eq = EQUIPMENT.filter(function(e){ return e.chapterId === c.id; })[0];
+      html += '<div class="card ' + (on ? 'on' : 'off') + '">' +
+        '<img class="relic" src="' + relicImg(c.id) + '" alt="" loading="lazy" ' +
+          'onerror="this.style.display=\'none\'">' +
+        '<div class="t">' + (eq ? eq.name : c.card) + '</div>' +
+        '<div class="cn">第 ' + c.id + ' 關 · ' + (on ? '已收集' : '未解鎖') + '</div>' +
+        '</div>';
+    });
+    html += '</div>';
+    main.innerHTML = html;
+  }
+
+  /* ---------------- 老師看板：讀取學生交來的進度文件，純本地彙總 ---------------- */
+  var IMPORT_KEY = 'xiyouji_imports_v1';
+  function loadImports(){ try { var r = JSON.parse(localStorage.getItem(IMPORT_KEY)); return Array.isArray(r) ? r : []; } catch(e){ return []; } }
+  function saveImports(r){ try { localStorage.setItem(IMPORT_KEY, JSON.stringify(r)); } catch(e){} }
+
+  /* ---- 圖表分析：全部用純 CSS/SVG 繪製，離線零依賴 ---- */
+  var VOL_NAMES = ['卷一','卷二','卷三','卷四','卷五','卷六'];
+  function teacherData(recs){
+    var n = recs.length;
+    // 各卷完成率 + 各關通关人數
+    var volDone = [0,0,0,0,0,0], chDone = {};
+    for (var c = 1; c <= 36; c++) chDone[c] = 0;
+    var starBuckets = [0,0,0]; // 0星/1-2星/3星 按關卡計
+    var totalStars = 0, totalCleared = 0;
+    // 易錯題： answers[chid_qidx] = [作答次數, 答對次數]
+    var qStat = {};
+    recs.forEach(function(r){
+      var st = r.starsDetail || {};
+      totalCleared += (r.cleared||0); totalStars += (r.stars||0);
+      for (var id = 1; id <= 36; id++){
+        var s = st[id] || 0;
+        if (s >= 1){ volDone[Math.floor((id-1)/6)]++; chDone[id]++; }
+        if (s === 0) starBuckets[0]++; else if (s <= 2) starBuckets[1]++; else starBuckets[2]++;
+      }
+      var ans = r.answers || {};
+      Object.keys(ans).forEach(function(k){
+        var v = ans[k]; if (!v || v[0] <= 0) return;
+        if (!qStat[k]) qStat[k] = [0,0];
+        qStat[k][0] += v[0]; qStat[k][1] += v[1];
+      });
+    });
+    // 易錯題排行：正確率最低、且作答達 2 次以上的題目
+    var wrong = Object.keys(qStat).map(function(k){
+      var p = k.split('_'), cid = Number(p[0]), qi = Number(p[1]);
+      var tot = qStat[k][0], right = qStat[k][1];
+      var rate = tot ? Math.round(right/tot*100) : 0;
+      var qq = (QUESTIONS[cid]||[])[qi];
+      return { cid:cid, qi:qi, text:(qq&&qq.q)||('第'+cid+'關第'+(qi+1)+'題'), tot:tot, rate:rate };
+    }).filter(function(x){ return x.tot >= 2 && x.rate < 100; })
+      .sort(function(a,b){ return a.rate - b.rate; }).slice(0, 6);
+    return {
+      n:n, avgCleared:(totalCleared/n).toFixed(1), avgStars:(totalStars/n).toFixed(1),
+      volPct: volDone.map(function(v){ return Math.round(v/(n*6)*100); }),
+      chDone: chDone, starBuckets:starBuckets, wrong:wrong
+    };
+  }
+  function donutHtml(buckets){
+    var total = buckets[0]+buckets[1]+buckets[2] || 1;
+    var a = buckets[0]/total*100, b = buckets[1]/total*100, c = buckets[2]/total*100;
+    var acc = 0;
+    function seg(pct, color){
+      var start = acc; acc += pct;
+      var large = pct > 50 ? 1 : 0;
+      // 用 conic-gradient 畫圓環
+      return color+' '+start.toFixed(1)+'% '+(start+pct).toFixed(1)+'%';
+    }
+    var grad = 'conic-gradient('+[seg(a,'#e3d9c8'),seg(b,'#e0b15c'),seg(c,'#2f7d5c')].join(',')+')';
+    return '<div class="donut-wrap"><div class="donut" style="background:'+grad+'">' +
+      '<div class="hole">'+(buckets[2]?Math.round(c):0)+'%</div></div>' +
+      '<div class="legend">' +
+        '<div><i style="background:#2f7d5c"></i>滿星 3 星：'+buckets[2]+' 關</div>' +
+        '<div><i style="background:#e0b15c"></i>部分 1-2 星：'+buckets[1]+' 關</div>' +
+        '<div><i style="background:#e3d9c8"></i>未通關：'+buckets[0]+' 關</div>' +
+      '</div></div>';
+  }
+
+  var teacherClassFilter = '__all__';
+  function renderTeacher(){
+    main.dataset.view = 'teacher';
+    var allRecs = loadImports();
+    var classes = ['__all__'];
+    allRecs.forEach(function(r){ var c = r.className||'未分班'; if (classes.indexOf(c)<0) classes.push(c); });
+    if (classes.indexOf(teacherClassFilter) < 0) teacherClassFilter = '__all__';
+    var recs = teacherClassFilter === '__all__' ? allRecs : allRecs.filter(function(r){ return (r.className||'未分班') === teacherClassFilter; });
+
+    var head = '<div class="tbar">' +
+      '<button class="btn" id="importBtn">導入進度</button>' +
+      '<button class="btn ghost sm" id="exportBtn2">導出報表</button>' +
+      '<button class="back" id="clearBtn">清空</button>' +
+      '<input type="file" id="importFile" multiple accept=".json" style="display:none">' +
+      '</div>';
+
+    if (recs.length === 0){
+      main.innerHTML = head + (allRecs.length ? '<div class="note">這個班級還沒有學生進度，换一個班級或導入新進度。</div>' :
+        '<div class="note"><b>老師看板使用說明</b><br>' +
+        '① 學生玩完，點頂部「導出」，得到一個 <b>.json 文件</b>；<br>' +
+        '② 把所有文件發給老師；<br>' +
+        '③ 點「導入進度」，一次可選多個文件；<br>' +
+        '④ 這裏自動彙總：柱形圖、圓環圖、易錯題排行、學生明細，一鍵導出報表。<br>' +
+        '<b>權限說明</b>：這頁只有老師輸密碼登錄才會看到，學生/家長登錄看不到。</div>') +
+        classFilterHtml(classes) ;
+      bindTeacherEvents();
+      bindTeacherFilter();
+      return;
+    }
+
+    var d = teacherData(recs);
+    var rows = recs.map(function(r){
+      return { name:r.name||'未命名', className:r.className||'—', cleared:r.cleared||0, stars:r.stars||0, when:(r.exportedAt||'').slice(0,10) };
+    }).sort(function(a,b){ return b.cleared - a.cleared; });
+
+    var html = head + classFilterHtml(classes) +
+      '<div class="kpis">' +
+        '<div class="kpi"><div class="v">' + d.n + '</div><div class="k">已交進度</div></div>' +
+        '<div class="kpi"><div class="v">' + d.avgCleared + '</div><div class="k">人均通關</div></div>' +
+        '<div class="kpi"><div class="v">' + d.avgStars + '</div><div class="k">人均星數</div></div>' +
+      '</div>';
+
+    // 柱形圖：各關通關人數
+    var maxCh = Math.max.apply(null, Object.keys(d.chDone).map(function(k){ return d.chDone[k]; }).concat([1]));
+    html += '<div class="panel"><h3>各關通關人數（柱形圖）</h3>' +
+      '<div class="chart-sub">共 36 關，柱子越高表示越多學生通過了該關</div><div class="bchart">';
+    for (var id = 1; id <= 36; id++){
+      var h = Math.max(2, Math.round(d.chDone[id]/maxCh*100));
+      html += '<div class="bc"><div class="bar2" style="height:'+h+'%" title="第'+id+'關：'+d.chDone[id]+'人"></div><div class="lb">'+id+'</div></div>';
+    }
+    html += '</div></div>';
+
+    // 圓環圖：星級分布
+    html += '<div class="panel"><h3>通關星級分布（圓環圖）</h3>' + donutHtml(d.starBuckets) + '</div>';
+
+    // 各卷完成率
+    html += '<div class="panel"><h3>各卷完成率</h3>';
+    d.volPct.forEach(function(p, i){
+      html += '<div class="vrow"><span class="n">'+VOL_NAMES[i]+'</span>' +
+        '<span class="track"><i style="width:'+p+'%"></i></span><span class="p">'+p+'%</span></div>';
+    });
+    html += '</div>';
+
+    // 易錯題排行
+    html += '<div class="panel"><h3>易錯題排行（需回讀原文）</h3>';
+    if (d.wrong.length === 0){
+      html += '<div class="chart-sub">暫無足夠的答題記錄。學生多做幾關、導入更新的進度後，這裏會自動列出錯誤率最高的題目。</div>';
+    } else {
+      d.wrong.forEach(function(w){
+        html += '<div class="wrong-item"><div class="wq">第 '+w.cid+' 關 · '+w.text+'</div>' +
+          '<div class="wm"><span class="track"><i style="width:'+(100-w.rate)+'%"></i></span>' +
+          '<span class="pct">錯 '+(100-w.rate)+'%</span></div></div>';
+      });
+    }
+    html += '</div>';
+
+    // 學生明細
+    html += '<div class="panel"><h3>學生進度（按通關排序）</h3>' +
+      '<table><thead><tr><th>班級</th><th>學生</th><th>通關</th><th>星數</th><th>日期</th></tr></thead><tbody>';
+    rows.forEach(function(r){
+      html += '<tr><td>'+(r.className)+'</td><td>'+r.name+'</td><td>'+r.cleared+'/36</td>'+
+        '<td>'+r.stars+'</td><td>'+r.when+'</td></tr>';
+    });
+    html += '</tbody></table></div>';
+
+    main.innerHTML = html;
+    bindTeacherEvents();
+    bindTeacherFilter();
+  }
+
+  function classFilterHtml(classes){
+    if (classes.length <= 1) return '';
+    return '<div class="note" style="margin-bottom:10px">班級：<select id="classFilter" style="font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid var(--line)">' +
+      classes.map(function(c){ return '<option value="'+c+'"'+(c===teacherClassFilter?' selected':'')+'>'+(c==='__all__'?'全部班級':c)+'</option>'; }).join('') +
+      '</select></div>';
+  }
+  function bindTeacherFilter(){
+    var sel = document.getElementById('classFilter');
+    if (sel) sel.onchange = function(){ teacherClassFilter = this.value; renderTeacher(); };
+  }
+
+  function bindTeacherEvents(){
+    var btn = document.getElementById('importBtn');
+    var file = document.getElementById('importFile');
+    if (!btn || !file) return;
+    btn.onclick = function(){ file.click(); };
+    file.onchange = function(e){
+      var files = Array.prototype.slice.call(e.target.files || []);
+      if (!files.length) return;
+      var loaded = 0, failed = 0, remaining = files.length, recs = loadImports();
+      files.forEach(function(f){
+        var reader = new FileReader();
+        reader.onload = function(ev){
+          try{
+            var d = JSON.parse(ev.target.result);
+            if (d.type === 'xiyouji-progress' && d.starsDetail){
+              var idx = -1;
+              for (var i = 0; i < recs.length; i++){ if (recs[i].name === (d.name||'未命名')) { idx = i; break; } }
+              var rec = { name:d.name||'未命名', className:d.className||'', school:d.school||'',
+                cleared:d.cleared||0, stars:d.stars||0, starsDetail:d.starsDetail,
+                answers:d.answers||{}, exportedAt:d.exportedAt||new Date().toISOString() };
+              if (idx >= 0) recs[idx] = rec; else recs.push(rec);
+              loaded++;
+            } else failed++;
+          }catch(err){ failed++; }
+          if (--remaining === 0){
+            saveImports(recs); renderTeacher();
+            alert('成功導入 ' + loaded + ' 份進度' + (failed ? '，' + failed + ' 份格式不對已跳過' : ''));
+          }
+        };
+        reader.onerror = function(){ if (--remaining === 0){ saveImports(recs); renderTeacher(); } };
+        reader.readAsText(f);
+      });
+      e.target.value = '';
+    };
+    var clear = document.getElementById('clearBtn');
+    if (clear) clear.onclick = function(){
+      if (confirm('確定清空所有已導入的學生進度嗎？')){ saveImports([]); renderTeacher(); }
+    };
+    var exp = document.getElementById('exportBtn2');
+    if (exp) exp.onclick = exportReport;
+  }
+
+  /* 一鍵導出報表：CSV（Excel 可開），含學生明細 + 易錯題 */
+  function exportReport(){
+    var all = loadImports();
+    var recs = teacherClassFilter === '__all__' ? all : all.filter(function(r){ return (r.className||'未分班') === teacherClassFilter; });
+    if (!recs.length){ alert('還沒有可導出的學生進度'); return; }
+    var lines = [];
+    lines.push('班級,學生,通關數,星數,導出日期');
+    recs.slice().sort(function(a,b){ return (b.cleared||0)-(a.cleared||0); }).forEach(function(r){
+      lines.push([r.className||'未分班', r.name||'未命名', (r.cleared||0)+'/36', (r.stars||0), (r.exportedAt||'').slice(0,10)].join(','));
+    });
+    lines.push(''); lines.push('易錯題排行,關卡,題目,作答次數,錯誤率');
+    var d = teacherData(recs);
+    d.wrong.forEach(function(w){
+      lines.push(['', '第'+w.cid+'關', '“'+w.text+'”', w.tot, (100-w.rate)+'%'].join(','));
+    });
+    var csv = '\ufeff' + lines.join('\r\n'); // BOM 讓 Excel 正確顯示中文
+    try{
+      var blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = '西遊記閱讀分析報表.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      alert('已導出報表（Excel 可打開）');
+    }catch(e){ alert('這個瀏覽器不支援導出，請改用電腦版。'); }
+  }
+
+  /* ---------------- 事件 ---------------- */
+  main.addEventListener('click', function(e){
+    var t = e.target.closest('[data-id],[data-opt],[data-act],[data-slot]');
+    if (!t) return;
+    if (t.hasAttribute('data-slot')){
+      main.querySelectorAll('.slot-tab').forEach(function(b){ b.classList.toggle('on', b === t); });
+      showGearList(t.getAttribute('data-slot'));
+      sfx('tap');
+      return;
+    }
+    if (t.hasAttribute('data-id')){ startQuiz(Number(t.getAttribute('data-id'))); return; }
+    if (t.hasAttribute('data-opt')){ pick(Number(t.getAttribute('data-opt'))); return; }
+    var act = t.getAttribute('data-act');
+    if (act === 'quit' || act === 'tomap'){ tab = 'map'; setTab('map'); renderMap(); }
+    else if (act === 'next'){ next(); }
+    else if (act === 'retry'){ startQuiz(lastResult.chapter.id); }
+  });
+
+  document.querySelectorAll('nav button').forEach(function(b){
+    b.addEventListener('click', function(){
+      tab = b.getAttribute('data-tab');
+      setTab(tab);
+      if (tab === 'map') renderMap();
+      else if (tab === 'equip') renderEquip();
+      else if (tab === 'cards') renderCards();
+      else renderTeacher();
+    });
+  });
+
+  function setTab(name){
+    document.querySelectorAll('nav button').forEach(function(b){
+      b.classList.toggle('on', b.getAttribute('data-tab') === name);
+    });
+  }
+
+  var alreadyIn=false;
+  try{ alreadyIn=!!sessionStorage.getItem(SESSION_KEY); }catch(e){}
+  if(!alreadyIn) showLogin();
+  else if(state.name) enterApp('student');
+  else { refreshHeader(); renderMap(); }
+})();
+</script>
+</body>
+</html>
